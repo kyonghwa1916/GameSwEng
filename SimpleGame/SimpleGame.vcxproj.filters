@@ -35,10 +35,7 @@
     <ClCompile Include="stdafx.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
-    <ClCompile Include="SimpleGame.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="Renderer.cpp">
+    <ClCompile Include="PrototypeMain.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
   </ItemGroup>

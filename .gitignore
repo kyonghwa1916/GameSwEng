@@ -12,3 +12,8 @@
 *.suo 
 *.db 
 
+# Local play progress
+last_light_save.txt
+last_light_save.backup.txt
+last_light_save.tmp
+
