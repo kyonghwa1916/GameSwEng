@@ -77,6 +77,7 @@ void DrawText(float x, float y, const char *text, Color color)
         return;
     }
 
+    g_BatchRenderer.Flush(game::FlushReason::Text);
     glUseProgram(0);
     glColor3f(color.r, color.g, color.b);
     float cursor = x;
@@ -125,6 +126,7 @@ void DrawText(float x, float y, const char *text, Color color)
         }
 
         glCallList(found->second.list);
+        g_FrameProfiler.RecordTextCall();
         cursor += advance;
     }
 

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>마지막 불빛 · 세계 모니터링</title>
+    <link rel="stylesheet" href="dashboard.css">
+    <script src="dashboard.js" defer></script>
+</head>
+<body>
+    <header class="topbar">
+        <div>
+            <p class="eyebrow">마지막 불빛 · 세계 모니터링</p>
+            <h1>도시의 지금을 살펴봅니다.</h1>
+            <p class="subtitle">주민, 마을 분위기, 위협과 사건을 한곳에서 관측합니다.</p>
+        </div>
+        <div class="connection">
+            <span id="connection" class="badge" role="status">연결 대기</span>
+            <span id="updated">수신된 상태가 없습니다.</span>
+        </div>
+    </header>
+
+    <main>
+        <section class="toolbar" aria-label="연결 및 필터">
+            <label class="endpoint">조회 서버
+                <input id="endpoint" type="url" spellcheck="false" aria-label="로컬 조회 서버 주소">
+            </label>
+            <button id="connect" type="button">연결</button>
+            <button id="refresh" type="button">지금 갱신</button>
+            <button id="pause" type="button">자동 갱신 중지</button>
+            <label>지역
+                <select id="town-filter"><option value="all">전체 마을</option></select>
+            </label>
+        </section>
+        <div id="error" class="notice error" role="alert" hidden></div>
+        <div class="notice">
+            현재 지역의 몹 수는 실시간 관측값입니다. 다른 지역은 마지막 관측값 또는 미관측으로 표시합니다.
+            NPC의 체력·생존 정보는 현재 게임에서 제공되지 않습니다.
+        </div>
+
+        <section id="summary" class="summary" aria-label="전체 상태">
+            <article><span>마을</span><strong id="total-towns">—</strong><small>전체 지역</small></article>
+            <article><span>NPC</span><strong id="total-npcs">—</strong><small>배치된 액터</small></article>
+            <article><span>몹</span><strong id="total-monsters">—</strong><small>현재 로딩된 지역</small></article>
+            <article><span>살인 사건</span><strong id="total-murders">—</strong><small>현재 집계 구간</small></article>
+            <article><span>소문·동네 소식</span><strong id="total-rumors">—</strong><small>수신 횟수 · 미검증</small></article>
+        </section>
+
+        <section class="section">
+            <div class="section-title"><h2>마을별 전체 상태</h2><span id="world-time">게임 시간 대기</span></div>
+            <div id="towns" class="town-grid"><p class="empty">게임을 실행하면 마을 상태가 표시됩니다.</p></div>
+        </section>
+
+        <section class="section">
+            <div class="section-title"><h2>주민 상태</h2><span id="npc-count"></span></div>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>주민</th><th>마을</th><th>상태</th><th>생존·체력</th><th>의뢰 진행</th><th>선택</th><th>배치 상태</th><th>좌표</th></tr></thead>
+                    <tbody id="npcs"><tr><td colspan="8" class="empty">주민 정보를 기다립니다.</td></tr></tbody>
+                </table>
+            </div>
+        </section>
+
+        <div class="columns">
+            <section class="section">
+                <div class="section-title"><h2>현재 지역의 몹</h2><span id="monster-town"></span></div>
+                <div id="monsters"><p class="empty">관측 대기</p></div>
+                <p class="footnote">격퇴와 NPC 살인 사건은 별도 종류로 기록됩니다.</p>
+            </section>
+            <section class="section">
+                <div class="section-title">
+                    <h2>사건 모니터링</h2>
+                    <select id="event-filter" aria-label="사건 종류">
+                        <option value="all">모든 사건</option>
+                        <option value="murder">살인</option>
+                        <option value="rumor">소문·동네 소식</option>
+                        <option value="monster_defeated">몹 격퇴</option>
+                        <option value="monster_respawned">몹 재출현</option>
+                        <option value="quest">의뢰</option>
+                        <option value="choice">선택</option>
+                        <option value="travel">지역 이동</option>
+                        <option value="player_rescued">플레이어 구조</option>
+                        <option value="system">시스템</option>
+                    </select>
+                </div>
+                <p id="event-retention" class="footnote">최근 사건을 기다립니다.</p>
+                <ol id="events" class="events"><li class="empty">아직 수신된 사건이 없습니다.</li></ol>
+            </section>
+        </div>
+
+        <section class="section">
+            <div class="section-title">
+                <h2>수신 JSON 메시지</h2>
+                <button id="download" type="button" disabled>현재 상태 저장</button>
+            </div>
+            <details><summary>원본 메시지 펼치기</summary><pre id="raw">아직 수신된 메시지가 없습니다.</pre></details>
+            <p class="footnote">
+                게임이 제공하는 조회용 대시보드입니다. 상태를 변경하는 기능은 없습니다.
+                게임을 종료하면 연결이 끊기고 마지막 수신 상태가 남습니다.
+            </p>
+        </section>
+    </main>
+</body>
+</html>

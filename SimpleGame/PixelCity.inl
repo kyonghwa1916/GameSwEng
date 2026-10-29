@@ -6,25 +6,68 @@ const Color dialogueColor = {.96f, .87f, .70f}, guideColor = {.42f, .82f, .94f},
 
 void PixelSprite(float x, float y, const char *art, int width, int height, float size, Color coat)
 {
-    const Color pal[] = {
-        ink, coat, {.93f, .68f, .45f}, {.17f, .12f, .14f}, paper, gold, {.22f, .44f, .50f}};
-
-    for (int row = 0; row < height; ++row)
+    struct Variant
     {
-        for (int col = 0; col < width; ++col)
-        {
-            char c = art[row * width + col];
+        const char *art;
+        int width, height;
+        float size;
+        Color coat;
+        const game::RectMesh *mesh;
+    };
 
-            if (c >= '0' && c <= '6')
-            {
-                DrawBox(x + (col - width / 2.f + .5f) * size,
-                        y + (height - row - .5f) * size,
-                        size / 2,
-                        size / 2,
-                        pal[c - '0']);
-            }
+    static std::vector<Variant> variants;
+    const game::RectMesh *mesh = nullptr;
+    for (const auto &variant : variants)
+    {
+        if (variant.art == art && variant.width == width && variant.height == height &&
+            variant.size == size && variant.coat.r == coat.r && variant.coat.g == coat.g &&
+            variant.coat.b == coat.b)
+        {
+            mesh = variant.mesh;
+            break;
         }
     }
+    if (!mesh)
+    {
+        std::ostringstream key;
+        key.imbue(std::locale::classic());
+        key << g_GeometryRevision << "sprite/" << std::string(art, width * height) << '/' << width
+            << '/' << height << '/' << std::hexfloat << size << '/' << coat.r << '/' << coat.g
+            << '/' << coat.b;
+        mesh = &g_MeshCache.Get(key.str(),
+                                [=]()
+                                {
+                                    game::RectMesh result;
+                                    const Color palette[] = {ink,
+                                                             coat,
+                                                             {.93f, .68f, .45f},
+                                                             {.17f, .12f, .14f},
+                                                             paper,
+                                                             gold,
+                                                             {.22f, .44f, .50f}};
+                                    for (int row = 0; row < height; ++row)
+                                    {
+                                        for (int col = 0; col < width; ++col)
+                                        {
+                                            const char c = art[row * width + col];
+                                            if (c >= '0' && c <= '6')
+                                            {
+                                                const Color color = palette[c - '0'];
+                                                result.push_back({(col - width / 2.f + .5f) * size,
+                                                                  (height - row - .5f) * size,
+                                                                  size / 2,
+                                                                  size / 2,
+                                                                  color.r,
+                                                                  color.g,
+                                                                  color.b});
+                                            }
+                                        }
+                                    }
+                                    return result;
+                                });
+        variants.push_back({art, width, height, size, coat, mesh});
+    }
+    DrawMesh(*mesh, x, y);
 }
 
 void Person(float x, float y, Color coat, bool walking = false)
@@ -42,7 +85,7 @@ void Person(float x, float y, Color coat, bool walking = false)
                          "..0111110..."
                          "...00.00...."
                          "..000.000...";
-    float step = walking ? ((int)(glutGet(GLUT_ELAPSED_TIME) / 140) % 2) * 3.f : 0;
+    float step = walking ? ((int)((glfwGetTime() * 1000.0) / 140) % 2) * 3.f : 0;
     PixelSprite(x, y + step, sprite, 12, 12, 3, coat);
 }
 
@@ -84,32 +127,6 @@ void ItemIcon(float x, float y, int kind, float s = 3)
     PixelSprite(x, y, art, 10, 8, s, gold);
 }
 
-struct WorldCaption
-{
-    float x, y;
-    std::string text;
-    Color color;
-};
-
-std::vector<WorldCaption> worldCaptions;
-
-void WorldLabel(float x, float y, const char *s, Color c)
-{
-    worldCaptions.push_back({x, y, s, c});
-}
-
-// Render text at window resolution after all scene pixelation and tone mapping.
-void DrawWorldLabels()
-{
-    for (const auto &label : worldCaptions)
-    {
-        DrawText((label.x - g_PlayerX) * 2 / kWindowWidth,
-                 (label.y - g_PlayerY) * 2 / kWindowHeight,
-                 label.text.c_str(),
-                 label.color);
-    }
-}
-
 void BuildingPixels(float x, Color wall)
 {
     DrawBox(x + 12, 212, 196, 75, ink);
@@ -146,189 +163,6 @@ void BuildingPixels(float x, Color wall)
     }
 }
 
-void DrawQuestObjects();
-
-void DrawWorld()
-{
-    worldCaptions.clear();
-    const Color floors[] = {{.09f, .14f, .20f},
-                            {.17f, .11f, .18f},
-                            {.06f, .16f, .21f},
-                            {.12f, .19f, .15f},
-                            {.20f, .15f, .12f}};
-    const Color coats[] = {{.17f, .35f, .58f},
-                           {.53f, .38f, .26f},
-                           {.20f, .51f, .35f},
-                           {.65f, .21f, .35f},
-                           {.22f, .43f, .48f},
-                           {.46f, .36f, .57f},
-                           {.64f, .43f, .24f}};
-    DrawBox(0, 0, 610, 470, floors[district]);
-
-    for (int y = -440; y < 460; y += 32)
-    {
-        for (int x = -600; x < 610; x += 48)
-        {
-            Color c = floors[district];
-            float n = ((x / 48 + y / 32) & 1) ? .025f : 0;
-            c.r += n;
-            c.g += n;
-            c.b += n;
-            DrawBox((float)x, (float)y, 23, 15, c);
-
-            if ((x / 48 + y / 32) % 7 == 0)
-            {
-                DrawBox(x + 8.f, y + 3.f, 4, 1, {.25f, .29f, .31f});
-            }
-        }
-    }
-
-    DrawBox(0, 0, 590, 38, {.25f, .27f, .31f});
-    DrawBox(0, 0, 38, 440, {.25f, .27f, .31f});
-    DrawBox(0, 32, 590, 2, paper);
-    DrawBox(0, -32, 590, 2, paper);
-
-    if (district == 0)
-    {
-        DrawBox(0, 12, 590, 2, ink);
-        DrawBox(0, -12, 590, 2, ink);
-    }
-
-    BuildingPixels(-270, floors[district]);
-    BuildingPixels(270, floors[district]);
-
-    if (district == 0)
-    {
-        DrawBox(0, 258, 25, 74, ink);
-        DrawBox(0, 260, 19, 70, {.37f, .34f, .27f});
-        DrawBox(0, 322, 25, 22, ink);
-        DrawBox(0, 322, 19, 16, paper);
-        DrawBox(0, 328, 2, 6, ink);
-        DrawBox(6, 322, 6, 2, ink);
-    }
-
-    if (district == 1)
-    {
-        DrawBox(270, 303, 110, 10, {1.4f, .22f, .55f});
-    }
-
-    if (district == 2)
-    {
-        DrawBox(0, -455, 610, 16, {.05f, .25f, .34f});
-
-        for (int x = -580; x < 590; x += 45)
-        {
-            DrawBox((float)x, -451, 12, 2, {.17f, .46f, .50f});
-        }
-    }
-
-    if (district == 3)
-    {
-        for (int x = -480; x <= 480; x += 160)
-        {
-            DrawBox((float)x, 335, 5, 13, {.23f, .14f, .10f});
-            DrawBox((float)x, 351, 21, 12, {.13f, .34f, .23f});
-            DrawBox((float)x, 367, 13, 6, {.25f, .48f, .29f});
-        }
-    }
-
-    for (int x = -450; x <= 450; x += 150)
-    {
-        DrawBox((float)x, 50, 3, 18, ink);
-        DrawBox((float)x, 72, 8, 8, gold);
-        DrawBox((float)x, 73, 4, 5, {2, 1.5f, .6f});
-        DrawBox((float)x, 82, 10, 2, ink);
-    }
-
-    const float *gx = warpX;
-    const float *gy = warpY;
-
-    for (int i = 0; i < 4; ++i)
-    {
-        DrawBox(gx[i], gy[i], 23, 15, ink);
-        DrawBox(gx[i], gy[i], 19, 11, {.18f, .55f, .62f});
-        DrawBox(gx[i], gy[i], 7, 3, paper);
-        DrawBox(gx[i] + 6, gy[i] + 4, 3, 3, paper);
-        WorldLabel(gx[i] - 30,
-                   gy[i] + 28,
-                   district == 0 ? (i == 0   ? "월영거리"
-                                    : i == 1 ? "별빛골목"
-                                    : i == 2 ? "백록언덕"
-                                             : "안개항")
-                                 : "시계광장",
-                   textLight);
-    }
-
-    // Footpoint sorting preserves overlap between the player and residents.
-    bool playerDrawn = false;
-
-    for (int i = 0; i < 7; ++i)
-    {
-        if (residents[i].map == district)
-        {
-            auto &n = residents[i];
-
-            if (!playerDrawn && g_PlayerY > n.y)
-            {
-                Person(g_PlayerX,
-                       g_PlayerY,
-                       {.70f, .22f, .28f},
-                       keys['w'] || keys['a'] || keys['s'] || keys['d']);
-                playerDrawn = true;
-            }
-
-            Person(n.x, n.y, coats[i]);
-            WorldLabel(n.x - 65, n.y + 48, n.name, paper);
-            DrawBox(n.x, n.y + 80, 12, 12, ink);
-            WorldLabel(n.x - 6,
-                       n.y + 75,
-                       progress[i].stage == 3   ? "완"
-                       : progress[i].stage == 2 ? "?"
-                                                : "!",
-                       progress[i].stage == 3 ? muted : gold);
-        }
-    }
-
-    if (!playerDrawn && g_PlayerY > enemyY)
-    {
-        Person(g_PlayerX,
-               g_PlayerY,
-               {.70f, .22f, .28f},
-               keys['w'] || keys['a'] || keys['s'] || keys['d']);
-        playerDrawn = true;
-    }
-
-    for (int i = 0; i < 3; ++i)
-    {
-
-        if (enemyHp[i] > 0)
-        {
-            Person(enemyX[i], enemyY, {.55f, .13f, .19f});
-            DrawBox(enemyX[i], enemyY + 48, 25, 4, ink);
-            float hp = (std::min)(1.f, enemyHp[i] / (50 + district * 8));
-            DrawBox(enemyX[i] - 23 + 23 * hp, enemyY + 48, 23 * hp, 2, {.82f, .25f, .24f});
-        }
-    }
-
-    if (!playerDrawn)
-    {
-        Person(g_PlayerX,
-               g_PlayerY,
-               {.70f, .22f, .28f},
-               keys['w'] || keys['a'] || keys['s'] || keys['d']);
-    }
-
-    DrawQuestObjects();
-
-    if (attackWait > .2f)
-    {
-        for (int i = 0; i < 4; ++i)
-        {
-            DrawBox(g_PlayerX + 22 + i * 4.f, g_PlayerY + 30 - i * 8.f, 3, 5, paper);
-        }
-    }
-}
-
 // UI coordinates are independent of the world camera, in a 1280 x 720 canvas.
 void UiBox(float x, float y, float w, float h, Color c)
 {
@@ -337,7 +171,7 @@ void UiBox(float x, float y, float w, float h, Color c)
 
 void UiText(float x, float y, const char *s, Color c = textLight)
 {
-    DrawText(x / 640 - 1, 1 - y / 360, s, c);
+    DrawText((x + g_DrawOrigin.x) / 640 - 1, 1 - (y - g_DrawOrigin.y) / 360, s, c);
 }
 
 void Panel(float x, float y, float w, float h)
@@ -372,7 +206,7 @@ int ItemCount(int bits)
 #include "QuestUi.inl"
 #include "TutorialUi.inl"
 
-void HudWorld()
+void DrawVitals()
 {
     char line[512];
     Panel(182, 64, 332, 104);
@@ -387,9 +221,19 @@ void HudWorld()
     Meter(82, 86, 175, (float)experience / (level * 60), {.26f, .61f, .65f});
     sprintf_s(line, "%d/%d", experience, level * 60);
     UiText(263, 91, line, muted);
+}
+
+void DrawDistrictHud()
+{
+    char line[512];
     Panel(640, 37, 272, 50);
     sprintf_s(line, "%s  ·  %02d시", districtNames[district], (int)clockTime);
     UiText(526, 43, line, paper);
+}
+
+void DrawQuestTracker()
+{
+    char line[512];
     Panel(1060, 118, 408, 212);
     UiText(874, 38, "진행 중인 이야기", gold);
     UiText(874, 67, questTitles[tracked]);
@@ -401,8 +245,17 @@ void HudWorld()
     sprintf_s(
         line, "단계 %d / %d   [탭] 일지", progress[tracked].items, (int)quests[tracked].size());
     UiText(874, 207, line, muted);
+}
+
+void DrawNoticeHud()
+{
     Panel(640, 620, 830, 58);
     UiText(244, 618, notice, paper);
+}
+
+void DrawInventoryHud()
+{
+    char line[512];
     Panel(190, 674, 348, 62);
     UiIcon(44, 688, 2);
     sprintf_s(line, "화폐 %d", coins);
@@ -411,6 +264,11 @@ void HudWorld()
     sprintf_s(line, "장비 +%d", weapon);
     UiText(237, 670, line);
     UiText(237, 692, "[U] 강화 40", muted);
+}
+
+void DrawActionsHud()
+{
+    char line[512];
     const char *captions[] = {"공격", "범위 기술", "상호작용", "의뢰 일지"};
     const char *shortcuts[] = {"J", "Q", "스페이스", "탭"};
 
@@ -435,18 +293,24 @@ void HudWorld()
             }
         }
     }
+}
 
+void DrawControlsHud()
+{
     UiText(938, 657, "[F5] 저장   [F9] 불러오기", muted);
     UiText(938, 680, "[F8] 초기화   [R] 비   [P] 후처리", muted);
     UiText(938, 701, "방향키 이동 · 이스케이프 닫기", muted);
+}
 
+void DrawInteractionHint()
+{
     if (!QuestModal() && !journal && memoryView < 0 && pendingChoice < 0)
     {
         const char *hint = nullptr;
 
         for (auto &n : residents)
         {
-            if (n.map == district && Near(n.x, n.y))
+            if (n.map == district && NearActor(n.name, {n.x, n.y}))
             {
                 hint = "[스페이스] 대화 항목 선택";
             }
@@ -456,7 +320,8 @@ void HudWorld()
         {
             const auto *s = CurrentStep(q);
 
-            if (s && s->npc < 0 && s->map == district && Near(s->x, s->y, 38))
+            if (s && s->npc < 0 && s->map == district &&
+                NearActor("quest-object-" + std::to_string(q), {s->x, s->y}, 38))
             {
                 hint = "[스페이스] 조사·회수·작업";
             }
@@ -473,7 +338,11 @@ void HudWorld()
             UiText(478, 541, hint, gold);
         }
     }
+}
 
+void DrawModalHud()
+{
+    char line[512];
     if (!confirmReset && DrawQuestOverlay())
     {
         return;

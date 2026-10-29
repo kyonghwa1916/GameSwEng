@@ -1,0 +1,786 @@
+#include "stdafx.h"
+
+#include <cmath>
+#include <iostream>
+#include <cstdio>
+#include <fstream>
+#include <string>
+#include <algorithm>
+#include <map>
+#include <vector>
+#include <utility>
+#include <windows.h>
+
+#include "SceneGraph.h"
+#include "FunctionalActor.h"
+#include "GameApplication.h"
+#include "FrameProfiler.h"
+#include "BatchRenderer.h"
+#include "MeshCache.h"
+#include "RuntimePaths.h"
+#include "WorldMonitor.h"
+#include <sstream>
+#include <iomanip>
+#include <locale>
+#include <cstdlib>
+#include <cwchar>
+
+#include "Dependencies\\glew.h"
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
+
+namespace
+{
+GLFWwindow *g_Window = nullptr;
+int g_FramebufferWidth = 1280;
+int g_FramebufferHeight = 720;
+
+const int kWindowWidth = 1280;
+const int kWindowHeight = 720;
+const float kWorldHalfWidth = 1100.0f;
+const float kWorldHalfHeight = 760.0f;
+
+struct Color
+{
+    float r;
+    float g;
+    float b;
+};
+
+GLuint g_PostProcessProgram = 0;
+GLuint g_SquareVbo = 0;
+GLuint g_SceneFramebuffer = 0;
+GLuint g_SceneTexture = 0;
+game::FrameProfiler g_FrameProfiler;
+game::WorldMonitor g_WorldMonitor;
+void RefreshMonitoring(bool force = false);
+void ResetMonitorObservations();
+std::string MonitorNpcId(int index);
+std::string MonitorMonsterId(int index);
+game::BatchRenderer g_BatchRenderer;
+game::MeshCache g_MeshCache;
+game::RectMesh *g_CapturedMesh = nullptr;
+const std::string g_GeometryRevision = "geometry-v1/" __DATE__ "/" __TIME__ "/";
+game::SceneGraph g_Scene;
+bool g_SceneInitialized = false;
+game::Vector2 g_DrawOrigin;
+void DrawPlayerActor(const game::Actor &actor);
+void TickWorld(float deltaTime);
+
+game::Actor &g_GameplayActor = g_Scene.Add(
+    std::unique_ptr<game::Actor>(new game::FunctionalActor("gameplay",
+                                                           {},
+                                                           [](game::Actor &, float deltaTime)
+                                                           {
+                                                               if (deltaTime > 0)
+                                                               {
+                                                                   TickWorld(deltaTime);
+                                                               }
+                                                           })));
+
+game::Actor &g_PlayerActor =
+    g_Scene.Add(std::unique_ptr<game::Actor>(new game::FunctionalActor("player", DrawPlayerActor)));
+
+// Compatibility aliases: save files, movement and camera share the actor's position.
+float &g_PlayerX = g_PlayerActor.Position().x;
+float &g_PlayerY = g_PlayerActor.Position().y;
+float g_RainOffset = 0.0f;
+const char *kPostProcessVertexShader = R"(
+#version 330
+in vec2 a_Position;
+out vec2 v_Uv;
+void main()
+{
+    v_Uv = a_Position * 0.5 + 0.5;
+    gl_Position = vec4(a_Position, 0.0, 1.0);
+}
+)";
+
+const char *kPostProcessFragmentShader = R"(
+#version 330
+in vec2 v_Uv;
+layout(location = 0) out vec4 FragColor;
+uniform sampler2D u_Scene;
+uniform vec2 u_InvResolution;
+uniform float u_Exposure;
+uniform float u_Memory;
+uniform float u_Effects;
+
+void main()
+{
+    vec2 pixelUv = (floor(v_Uv * vec2(640.0, 360.0)) + 0.5) / vec2(640.0, 360.0);
+    vec3 center = texture(u_Scene, pixelUv).rgb;
+    vec2 fromCenter = v_Uv - vec2(0.5);
+    float edgeAmount = smoothstep(0.16, 0.50, dot(fromCenter, fromCenter));
+
+    // The blur is only mixed in at the edge, keeping the player and nearby details crisp.
+    vec2 blurOffset = u_InvResolution * (2.0 + edgeAmount * 5.0);
+    vec3 blurred = center * 0.28;
+    blurred += texture(u_Scene, v_Uv + vec2( blurOffset.x, 0.0)).rgb * 0.12;
+    blurred += texture(u_Scene, v_Uv + vec2(-blurOffset.x, 0.0)).rgb * 0.12;
+    blurred += texture(u_Scene, v_Uv + vec2(0.0,  blurOffset.y)).rgb * 0.12;
+    blurred += texture(u_Scene, v_Uv + vec2(0.0, -blurOffset.y)).rgb * 0.12;
+    blurred += texture(u_Scene, v_Uv + blurOffset).rgb * 0.06;
+    blurred += texture(u_Scene, v_Uv - blurOffset).rgb * 0.06;
+    blurred += texture(u_Scene, v_Uv + vec2(blurOffset.x, -blurOffset.y)).rgb * 0.06;
+    blurred += texture(u_Scene, v_Uv + vec2(-blurOffset.x, blurOffset.y)).rgb * 0.06;
+    vec3 color = mix(center, blurred, edgeAmount * 0.18 * u_Effects);
+
+    // Filmic-style exposure mapping prevents bright lamps from becoming flat white.
+    color = vec3(1.0) - exp(-color * u_Exposure);
+    color = pow(color, vec3(1.0 / 2.2));
+
+    float vignette = 1.0 - smoothstep(0.16, 0.50, dot(fromCenter, fromCenter));
+    color *= mix(1.0, mix(0.42, 1.0, vignette), u_Effects);
+    color = floor(color * 15.0 + 0.5) / 15.0;
+    if(u_Effects < 0.5) color = clamp(texture(u_Scene, v_Uv).rgb, 0.0, 1.0);
+    float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
+    color = mix(color, vec3(luminance), u_Memory * 0.85);
+    FragColor = vec4(color, 1.0);
+}
+)";
+
+GLuint CompileShader(GLenum type, const char *source)
+{
+    GLuint shader = glCreateShader(type);
+    glShaderSource(shader, 1, &source, NULL);
+    glCompileShader(shader);
+
+    GLint compiled = GL_FALSE;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
+    if (compiled == GL_FALSE)
+    {
+        char log[1024] = {};
+        glGetShaderInfoLog(shader, sizeof(log), NULL, log);
+        std::cerr << "셰이더 컴파일 실패: " << log << std::endl;
+        glDeleteShader(shader);
+        return 0;
+    }
+    return shader;
+}
+
+bool InitializeRenderer()
+{
+    GLint linked = GL_FALSE;
+    const float square[] = {
+        -1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f, -1.0f};
+    glGenBuffers(1, &g_SquareVbo);
+    glBindBuffer(GL_ARRAY_BUFFER, g_SquareVbo);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(square), square, GL_STATIC_DRAW);
+
+    if (!g_BatchRenderer.Initialize(g_SquareVbo,
+                                    [](const std::string &message)
+                                    {
+                                        g_FrameProfiler.Event(message);
+                                    }))
+    {
+        return false;
+    }
+
+    GLuint postVertexShader = CompileShader(GL_VERTEX_SHADER, kPostProcessVertexShader);
+    GLuint postFragmentShader = CompileShader(GL_FRAGMENT_SHADER, kPostProcessFragmentShader);
+    if (postVertexShader == 0 || postFragmentShader == 0)
+    {
+        if (postVertexShader != 0)
+        {
+            glDeleteShader(postVertexShader);
+        }
+        if (postFragmentShader != 0)
+        {
+            glDeleteShader(postFragmentShader);
+        }
+        return false;
+    }
+    g_PostProcessProgram = glCreateProgram();
+    glAttachShader(g_PostProcessProgram, postVertexShader);
+    glAttachShader(g_PostProcessProgram, postFragmentShader);
+    glLinkProgram(g_PostProcessProgram);
+    glDeleteShader(postVertexShader);
+    glDeleteShader(postFragmentShader);
+    glGetProgramiv(g_PostProcessProgram, GL_LINK_STATUS, &linked);
+    if (linked == GL_FALSE)
+    {
+        std::cerr << "후처리 셰이더 연결에 실패했습니다." << std::endl;
+        return false;
+    }
+
+    glGenFramebuffers(1, &g_SceneFramebuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, g_SceneFramebuffer);
+    glGenTextures(1, &g_SceneTexture);
+    glBindTexture(GL_TEXTURE_2D, g_SceneTexture);
+    glTexImage2D(
+        GL_TEXTURE_2D, 0, GL_RGBA16F, kWindowWidth, kWindowHeight, 0, GL_RGBA, GL_FLOAT, NULL);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, g_SceneTexture, 0);
+
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+    {
+        std::cerr << "장면 렌더링 버퍼를 초기화하지 못했습니다." << std::endl;
+        return false;
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    return true;
+}
+
+// Route glDrawArrays submissions through this wrapper so all passes are counted.
+void DrawArrays(GLenum mode, GLint first, GLsizei count)
+{
+    g_FrameProfiler.RecordDrawCall();
+    glDrawArrays(mode, first, count);
+}
+
+void DrawBox(float worldX, float worldY, float halfWidth, float halfHeight, Color color)
+{
+    if (g_CapturedMesh)
+    {
+        g_CapturedMesh->push_back(
+            {worldX, worldY, halfWidth, halfHeight, color.r, color.g, color.b});
+        return;
+    }
+
+    g_BatchRenderer.Submit({(worldX + g_DrawOrigin.x - g_PlayerX) * 2.0f / kWindowWidth,
+                            (worldY + g_DrawOrigin.y - g_PlayerY) * 2.0f / kWindowHeight,
+                            halfWidth * 2.0f / kWindowWidth,
+                            halfHeight * 2.0f / kWindowHeight,
+                            color.r,
+                            color.g,
+                            color.b});
+}
+
+void DrawMesh(const game::RectMesh &mesh, float x = 0, float y = 0)
+{
+    if (!g_CapturedMesh)
+    {
+        g_MeshCache.RecordReuse();
+        g_BatchRenderer.RecordMeshInstance();
+    }
+    for (const auto &rect : mesh)
+    {
+        DrawBox(x + rect.x, y + rect.y, rect.halfWidth, rect.halfHeight, {rect.r, rect.g, rect.b});
+    }
+}
+
+game::RectMesh CaptureMesh(const std::function<void()> &draw)
+{
+    game::RectMesh mesh;
+
+    struct CaptureScope
+    {
+        game::RectMesh *previous;
+
+        CaptureScope(game::RectMesh &target) : previous(g_CapturedMesh)
+        {
+            g_CapturedMesh = &target;
+        }
+
+        ~CaptureScope()
+        {
+            g_CapturedMesh = previous;
+        }
+    } scope(mesh);
+
+    draw();
+    return mesh;
+}
+
+#include "KoreanText.inl"
+
+void DrawRain();
+#include "CityWorld.inl"
+
+void DrawRain()
+{
+    for (int i = 0; i < 70; ++i)
+    {
+        const float x = g_PlayerX - 700.0f + static_cast<float>((i * 97) % 1400);
+        float y = g_PlayerY - 430.0f + static_cast<float>((i * 53) % 860) - g_RainOffset;
+        while (y < g_PlayerY - 430.0f)
+        {
+            y += 860.0f;
+        }
+        DrawBox(x, y, 1.0f, 10.0f, {0.33f, 0.52f, 0.66f});
+    }
+}
+
+#include "PrototypeScene.inl"
+#include "WorldMonitoring.inl"
+
+void ApplyPostProcess()
+{
+    glUseProgram(g_PostProcessProgram);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, g_SceneTexture);
+    glUniform1i(glGetUniformLocation(g_PostProcessProgram, "u_Scene"), 0);
+    glUniform2f(glGetUniformLocation(g_PostProcessProgram, "u_InvResolution"),
+                1.0f / kWindowWidth,
+                1.0f / kWindowHeight);
+    glUniform1f(glGetUniformLocation(g_PostProcessProgram, "u_Exposure"), 1.35f);
+    glUniform1f(glGetUniformLocation(g_PostProcessProgram, "u_Memory"),
+                InMemoryScene() ? 1.0f : 0.0f);
+    glUniform1f(glGetUniformLocation(g_PostProcessProgram, "u_Effects"), postFx ? 1.0f : 0.0f);
+
+    GLint position = glGetAttribLocation(g_PostProcessProgram, "a_Position");
+    glEnableVertexAttribArray(position);
+    glBindBuffer(GL_ARRAY_BUFFER, g_SquareVbo);
+    glVertexAttribPointer(position, 2, GL_FLOAT, GL_FALSE, sizeof(float) * 2, 0);
+    DrawArrays(GL_TRIANGLES, 0, 6);
+    glDisableVertexAttribArray(position);
+}
+
+void RenderScene()
+{
+    g_FrameProfiler.BeginFrame();
+    g_BatchRenderer.BeginFrame();
+    game::FrameContext context;
+    context.district = district;
+    context.tutorial = tutorialStage;
+    context.rain = rain;
+    context.postFx = postFx;
+    context.memory = InMemoryScene();
+    context.width = g_FramebufferWidth;
+    context.height = g_FramebufferHeight;
+    using Clock = std::chrono::steady_clock;
+    auto phaseStart = Clock::now();
+
+    // Input/load can change state between idle callbacks and this render.
+    g_Scene.Update(0);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, g_SceneFramebuffer);
+    glClearColor(0.025f, 0.035f, 0.08f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glViewport(0, 0, kWindowWidth, kWindowHeight);
+    g_BatchRenderer.BeginPass(false);
+    g_Scene.Render(game::RenderPass::World);
+    g_BatchRenderer.Flush(game::FlushReason::PassEnd);
+    context.worldMs = std::chrono::duration<double, std::milli>(Clock::now() - phaseStart).count();
+    phaseStart = Clock::now();
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, g_FramebufferWidth, g_FramebufferHeight);
+    glClear(GL_COLOR_BUFFER_BIT);
+    if (postFx || InMemoryScene())
+    {
+        ApplyPostProcess();
+    }
+    else
+    {
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, g_SceneFramebuffer);
+        glBlitFramebuffer(0,
+                          0,
+                          kWindowWidth,
+                          kWindowHeight,
+                          0,
+                          0,
+                          g_FramebufferWidth,
+                          g_FramebufferHeight,
+                          GL_COLOR_BUFFER_BIT,
+                          GL_LINEAR);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
+    context.postMs = std::chrono::duration<double, std::milli>(Clock::now() - phaseStart).count();
+    phaseStart = Clock::now();
+    g_BatchRenderer.BeginPass(true);
+    g_Scene.Render(game::RenderPass::Overlay);
+    g_BatchRenderer.Flush(game::FlushReason::PassEnd);
+    context.overlayMs =
+        std::chrono::duration<double, std::milli>(Clock::now() - phaseStart).count();
+    phaseStart = Clock::now();
+    glfwSwapBuffers(g_Window);
+    context.swapMs = std::chrono::duration<double, std::milli>(Clock::now() - phaseStart).count();
+    g_FrameProfiler.EndFrame(g_BatchRenderer.Stats(), g_MeshCache.Stats(), context);
+}
+
+void Idle()
+{
+    static double previous = glfwGetTime();
+    double now = glfwGetTime();
+    float dt = static_cast<float>((std::min)(0.05, now - previous));
+    previous = now;
+    g_Scene.Update(0);
+    g_Scene.Update(dt);
+    RefreshMonitoring();
+
+}
+
+void KeyInput(unsigned char key, int, int)
+{
+    g_Scene.Update(0);
+
+    if (key >= 'A' && key <= 'Z')
+    {
+        key += 'a' - 'A';
+    }
+    if (confirmReset)
+    {
+        if (key == '1')
+        {
+            ResetWorld();
+        }
+        else if (key == '2' || key == 27)
+        {
+            confirmReset = false;
+        }
+        return;
+    }
+    if (tutorialStage < 8)
+    {
+        if (key == ' ')
+        {
+            TutorialInteract();
+            return;
+        }
+        if (key == 27)
+        {
+            SaveWorld();
+            glfwSetWindowShouldClose(g_Window, GLFW_TRUE);
+            return;
+        }
+        if (tutorialPage < 0)
+        {
+            keys[key] = true;
+        }
+        return;
+    }
+    if (QuestModal())
+    {
+        if (key == 27)
+        {
+            ClearQuestModal();
+            return;
+        }
+        if (key == ' ')
+        {
+            QuestInteract();
+        }
+        if (key >= '1' && key <= '7')
+        {
+            QuestChoice(key - '0');
+        }
+        return;
+    }
+    keys[key] = true;
+    if (key == 27)
+    {
+        if (journal)
+        {
+            journal = false;
+        }
+        else if (memoryView >= 0)
+        {
+            memoryView = -1;
+        }
+        else if (pendingChoice >= 0)
+        {
+            pendingChoice = -1;
+        }
+        else
+        {
+            SaveWorld();
+            glfwSetWindowShouldClose(g_Window, GLFW_TRUE);
+        }
+        return;
+    }
+    if (key == '\t')
+    {
+        journal = !journal;
+        return;
+    }
+    if (journal)
+    {
+        if (key >= '1' && key <= '7')
+        {
+            tracked = key - '1';
+            if (progress[tracked].stage >= 2)
+            {
+                memoryView = tracked;
+                journal = false;
+            }
+        }
+        return;
+    }
+    if (key == ' ')
+    {
+        QuestInteract();
+        return;
+    }
+    if (key == '1' || key == '2')
+    {
+        QuestChoice(key - '0');
+    }
+    if (memoryView >= 0 || pendingChoice >= 0)
+    {
+        return;
+    }
+    if (key == 'q')
+    {
+        AttackWorld(true);
+    }
+    if (key == 'u')
+    {
+        if (coins >= 40 && weapon < 3)
+        {
+            coins -= 40;
+            ++weapon;
+            sprintf_s(notice, "장비를 강화했습니다. 공격력이 증가합니다.");
+        }
+        else
+        {
+            sprintf_s(notice, "강화에는 화폐 40이 필요합니다. 최대 강화는 +3입니다.");
+        }
+    }
+    if (key == 'r')
+    {
+        rain = !rain;
+    }
+    if (key == 'p')
+    {
+        postFx = !postFx;
+    }
+}
+
+void SpecialKeyInput(int key, int, int)
+{
+    if (key == GLFW_KEY_F8)
+    {
+        confirmReset = true;
+        for (bool &held : keys)
+        {
+            held = false;
+        }
+        return;
+    }
+    if (confirmReset)
+    {
+        return;
+    }
+    if (key == GLFW_KEY_F5)
+    {
+        SaveWorld();
+        return;
+    }
+    if (key == GLFW_KEY_F9)
+    {
+        LoadWorld();
+        return;
+    }
+    if (key == GLFW_KEY_UP)
+    {
+        keys['w'] = true;
+    }
+    if (key == GLFW_KEY_DOWN)
+    {
+        keys['s'] = true;
+    }
+    if (key == GLFW_KEY_LEFT)
+    {
+        keys['a'] = true;
+    }
+    if (key == GLFW_KEY_RIGHT)
+    {
+        keys['d'] = true;
+    }
+}
+
+void ReleaseRenderer()
+{
+    ReleaseUiFont();
+    g_BatchRenderer.Shutdown();
+    if (g_SquareVbo != 0)
+    {
+        glDeleteBuffers(1, &g_SquareVbo);
+        g_SquareVbo = 0;
+    }
+    if (g_PostProcessProgram != 0)
+    {
+        glDeleteProgram(g_PostProcessProgram);
+        g_PostProcessProgram = 0;
+    }
+    if (g_SceneTexture != 0)
+    {
+        glDeleteTextures(1, &g_SceneTexture);
+        g_SceneTexture = 0;
+    }
+    if (g_SceneFramebuffer != 0)
+    {
+        glDeleteFramebuffers(1, &g_SceneFramebuffer);
+        g_SceneFramebuffer = 0;
+    }
+}
+
+} // namespace
+
+int RunGame(int argc, char **argv)
+{
+    SetConsoleOutputCP(CP_UTF8);
+    const std::wstring baseDirectory = game::ExecutableDirectory();
+    g_FrameProfiler.Initialize(baseDirectory);
+    g_MeshCache.Initialize(baseDirectory + L"/mesh_cache",
+                           [](const std::string &message)
+                           {
+                               g_FrameProfiler.Event(message);
+                           });
+    std::printf(
+        "[성능] 드로우콜은 배치와 후처리 호출 수입니다. 글자 호출은 CSV에 별도 기록합니다.\n");
+
+    glewExperimental = GL_TRUE;
+    (void)argc;
+    (void)argv;
+    glfwSetErrorCallback(
+        [](int code, const char *description)
+        {
+            std::cerr << "[GLFW] " << code << ": " << description << std::endl;
+        });
+    if (!glfwInit())
+    {
+        g_FrameProfiler.Shutdown();
+        return 1;
+    }
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    // Korean glyphs use compatibility display lists.
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_COMPAT_PROFILE);
+    g_Window = glfwCreateWindow(kWindowWidth, kWindowHeight,
+                                "마지막 불빛 도시 — 의뢰, 기억, 인연", nullptr, nullptr);
+    if (!g_Window)
+    {
+        glfwTerminate();
+        g_FrameProfiler.Shutdown();
+        return 1;
+    }
+    glfwMakeContextCurrent(g_Window);
+    glfwSwapInterval(0);
+    glfwGetFramebufferSize(g_Window, &g_FramebufferWidth, &g_FramebufferHeight);
+    glfwSetFramebufferSizeCallback(g_Window,
+        [](GLFWwindow *, int width, int height)
+        {
+            g_FramebufferWidth = width;
+            g_FramebufferHeight = height;
+        });
+    glfwSetWindowFocusCallback(g_Window,
+        [](GLFWwindow *, int focused)
+        {
+            if (!focused)
+            {
+                for (bool &held : keys)
+                {
+                    held = false;
+                }
+            }
+        });
+    glfwSetWindowCloseCallback(g_Window, [](GLFWwindow *) { SaveWorld(); });
+
+    if (glewInit() != GLEW_OK || !InitializeRenderer())
+    {
+        std::cerr << "프로토타입 렌더러를 초기화하지 못했습니다." << std::endl;
+        ReleaseRenderer();
+        glfwDestroyWindow(g_Window);
+        glfwTerminate();
+        g_FrameProfiler.Shutdown();
+        return 1;
+    }
+
+    g_FrameProfiler.Event(std::string("gpu_vendor=") +
+                          reinterpret_cast<const char *>(glGetString(GL_VENDOR)));
+    g_FrameProfiler.Event(std::string("gpu_renderer=") +
+                          reinterpret_cast<const char *>(glGetString(GL_RENDERER)));
+    g_FrameProfiler.Event(std::string("gl_version=") +
+                          reinterpret_cast<const char *>(glGetString(GL_VERSION)));
+    g_FrameProfiler.Event("geometry_revision=" + g_GeometryRevision);
+
+    g_FrameProfiler.Event("window_backend=GLFW-3.4 swap_interval=0");
+    glfwSetKeyCallback(g_Window,
+        [](GLFWwindow *, int key, int, int action, int)
+        {
+            if (action == GLFW_REPEAT)
+            {
+                return;
+            }
+            unsigned char ascii = 0;
+            if (key >= GLFW_KEY_A && key <= GLFW_KEY_Z)
+            {
+                ascii = static_cast<unsigned char>('a' + key - GLFW_KEY_A);
+            }
+            else if (key >= GLFW_KEY_0 && key <= GLFW_KEY_9)
+            {
+                ascii = static_cast<unsigned char>('0' + key - GLFW_KEY_0);
+            }
+            else if (key == GLFW_KEY_SPACE) { ascii = ' '; }
+            else if (key == GLFW_KEY_TAB) { ascii = '\t'; }
+            else if (key == GLFW_KEY_ESCAPE) { ascii = 27; }
+
+            if (action == GLFW_RELEASE)
+            {
+                if (ascii) { keys[ascii] = false; }
+                if (key == GLFW_KEY_UP) { keys['w'] = false; }
+                if (key == GLFW_KEY_DOWN) { keys['s'] = false; }
+                if (key == GLFW_KEY_LEFT) { keys['a'] = false; }
+                if (key == GLFW_KEY_RIGHT) { keys['d'] = false; }
+                return;
+            }
+            if (ascii)
+            {
+                KeyInput(ascii, 0, 0);
+            }
+            else
+            {
+                SpecialKeyInput(key, 0, 0);
+            }
+        });
+    g_PlayerX = 0;
+    g_PlayerY = 0;
+    LoadWorld();
+    InitializeScene();
+    RefreshMonitoring(true);
+    wchar_t monitorPortText[16] = {};
+    unsigned short monitorPort = 8765;
+    const DWORD monitorPortLength =
+        GetEnvironmentVariableW(L"GAME_MONITOR_PORT", monitorPortText, 16);
+    if (monitorPortLength > 0 && monitorPortLength < 16)
+    {
+        wchar_t *portEnd = nullptr;
+        const unsigned long configured = std::wcstoul(monitorPortText, &portEnd, 10);
+        if (portEnd != monitorPortText && *portEnd == L'\0' && configured > 0 &&
+            configured <= 65535)
+        {
+            monitorPort = static_cast<unsigned short>(configured);
+        }
+        else
+        {
+            std::printf(
+                "[모니터링] 잘못된 GAME_MONITOR_PORT 값입니다. 기본 포트 8765를 사용합니다.\n");
+        }
+    }
+    else if (monitorPortLength >= 16)
+    {
+        std::printf(
+            "[모니터링] GAME_MONITOR_PORT 값이 너무 깁니다. 기본 포트 8765를 사용합니다.\n");
+    }
+    g_WorldMonitor.Start(baseDirectory, monitorPort);
+    RefreshMonitoring(true);
+    while (!glfwWindowShouldClose(g_Window))
+    {
+        glfwPollEvents();
+        if (glfwWindowShouldClose(g_Window))
+        {
+            break;
+        }
+        if (g_FramebufferWidth <= 0 || g_FramebufferHeight <= 0 ||
+            glfwGetWindowAttrib(g_Window, GLFW_ICONIFIED))
+        {
+            glfwWaitEventsTimeout(0.05);
+            continue;
+        }
+        Idle();
+        RenderScene();
+    }
+
+    g_WorldMonitor.Stop();
+    ReleaseRenderer();
+    glfwDestroyWindow(g_Window);
+    g_Window = nullptr;
+    glfwTerminate();
+    g_FrameProfiler.Shutdown();
+    return 0;
+}

@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.20)
+project(GameSwEng LANGUAGES C CXX RC)
+if(NOT WIN32 OR NOT MSVC)
+    message(FATAL_ERROR "The game currently requires Windows and MSVC (Win32 fonts and monitoring).")
+endif()
+set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+add_subdirectory(third_party/glfw-3.4 EXCLUDE_FROM_ALL)
+add_executable(SimpleGame
+    SimpleGame/PrototypeMain.cpp SimpleGame/GameApplication.cpp
+    SimpleGame/Actor.cpp SimpleGame/SceneGraph.cpp SimpleGame/FunctionalActor.cpp
+    SimpleGame/BatchRenderer.cpp SimpleGame/MeshCache.cpp SimpleGame/FrameProfiler.cpp
+    SimpleGame/WorldMonitor.cpp SimpleGame/stdafx.cpp SimpleGame/MonitoringResources.rc)
+target_compile_features(SimpleGame PRIVATE cxx_std_14)
+target_compile_definitions(SimpleGame PRIVATE GLEW_STATIC UNICODE _UNICODE)
+target_compile_options(SimpleGame PRIVATE /utf-8)
+target_include_directories(SimpleGame PRIVATE SimpleGame)
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(GLEW_LIBRARY "${CMAKE_CURRENT_SOURCE_DIR}/SimpleGame/Dependencies/x64/glew32s.lib")
+else()
+    set(GLEW_LIBRARY "${CMAKE_CURRENT_SOURCE_DIR}/SimpleGame/Dependencies/glew32s.lib")
+endif()
+target_link_libraries(SimpleGame PRIVATE glfw "${GLEW_LIBRARY}" opengl32 gdi32 user32 ws2_32 shell32)

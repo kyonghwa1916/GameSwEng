@@ -324,6 +324,8 @@ void AdvanceQuest(int q)
     }
 
     bool remember = s->memory;
+    g_WorldMonitor.Record(
+        game::WorldEventType::QuestProgress, district, s->goal, "player", MonitorNpcId(q));
     ++progress[q].items;
     progress[q].action = 0;
     // The letter was already read when choosing it before the delivery.
@@ -349,6 +351,11 @@ void AdvanceQuest(int q)
 void FinishRequest(int q)
 {
     progress[q].stage = 3;
+    g_WorldMonitor.Record(game::WorldEventType::QuestCompleted,
+                          residents[q].map,
+                          questTitles[q],
+                          "player",
+                          MonitorNpcId(q));
     Reward(90);
     coins += 40;
     SaveWorld();
@@ -368,6 +375,11 @@ void StartStep(int q)
     readQuest = q;
     talkNpc = -1;
     readSnapshot = *s;
+    if (q == 1 && s->npc >= 0)
+    {
+        g_WorldMonitor.Record(
+            game::WorldEventType::Rumor, district, s->reply, MonitorNpcId(s->npc), MonitorNpcId(q));
+    }
     readCommitted = false;
     readMemory = false;
     // Physical actions commit atomically before announcing acquisition/installation.
@@ -399,6 +411,11 @@ void SelectDialogue(int value)
     if (progress[q].stage == 0)
     {
         progress[q].stage = 1;
+        g_WorldMonitor.Record(game::WorldEventType::QuestAccepted,
+                              residents[q].map,
+                              questTitles[q],
+                              "player",
+                              MonitorNpcId(q));
         acceptedQuest = q;
         SaveWorld();
         sprintf_s(notice, "의뢰 수락: %s", questTitles[q]);
@@ -496,7 +513,8 @@ void QuestInteract()
 
     for (int n = 0; n < 7; ++n)
     {
-        if (residents[n].map == district && Near(residents[n].x, residents[n].y))
+        if (residents[n].map == district &&
+            NearActor(residents[n].name, {residents[n].x, residents[n].y}))
         {
             talkOptions.clear();
 
@@ -533,7 +551,8 @@ void QuestInteract()
         int q = (tracked + offset) % 7;
         const auto *s = CurrentStep(q);
 
-        if (s && s->npc < 0 && s->map == district && Near(s->x, s->y, 38))
+        if (s && s->npc < 0 && s->map == district &&
+            NearActor("quest-object-" + std::to_string(q), {s->x, s->y}, 38))
         {
             StartStep(q);
 
@@ -590,6 +609,11 @@ void QuestChoice(int value)
         int q = pendingChoice;
         pendingChoice = -1;
         progress[q].choice = value;
+        g_WorldMonitor.Record(game::WorldEventType::Choice,
+                              district,
+                              value == 1 ? residents[q].a : residents[q].b,
+                              "player",
+                              MonitorNpcId(q));
         AdvanceQuest(q);
 
         if (q == 4 && value == 1)
@@ -603,6 +627,11 @@ void QuestChoice(int value)
     if (Completed() == 7 && ending == 0)
     {
         ending = value;
+        g_WorldMonitor.Record(game::WorldEventType::Choice,
+                              district,
+                              value == 1 ? "옛 약속을 따라 떠난 후 돌아오는 엔딩"
+                                         : "새로운 인연 곁에 남는 엔딩",
+                              "player");
         SaveWorld();
         sprintf_s(notice,
                   value == 1 ? "약속을 따라 떠났던 당신은 훗날 돌아옵니다."

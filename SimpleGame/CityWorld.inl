@@ -82,12 +82,28 @@ bool confirmReset = false;
 int tutorialStage = 0, tutorialPage = 0; // 8: finished; page -1: exploration
 const float warpX[] = {-520, 520, 0, 0}, warpY[] = {0, 0, 390, -410};
 
+game::Vector2 ActorPosition(const std::string &name, game::Vector2 fallback)
+{
+    const game::Actor *actor = g_Scene.Find(name);
+    return actor ? actor->WorldPosition() : fallback;
+}
+
+bool ActorCanInteract(const std::string &name)
+{
+    const game::Actor *actor = g_Scene.Find(name);
+    return actor ? actor->IsVisible() : !g_SceneInitialized;
+}
+
 // Player coordinates are the ground footpoint; bounds match the visible platform.
 int StandingWarp()
 {
     for (int i = 0; i < 4; ++i)
     {
-        if (std::fabs(g_PlayerX - warpX[i]) <= 23 && std::fabs(g_PlayerY - warpY[i]) <= 15)
+        const std::string name = "warp-" + std::to_string(i);
+        const auto p = ActorPosition(name, {warpX[i], warpY[i]});
+
+        if (ActorCanInteract(name) && std::fabs(g_PlayerX - p.x) <= 23 &&
+            std::fabs(g_PlayerY - p.y) <= 15)
         {
             return i;
         }
@@ -210,6 +226,8 @@ void ResetWorld()
         respawn[i] = 0;
     }
 
+    g_WorldMonitor.ResetTracking("새 게임으로 진행 상황을 초기화했습니다.");
+    ResetMonitorObservations();
     SaveWorld();
 }
 
@@ -320,12 +338,19 @@ void LoadWorld()
         respawn[i] = 0;
     }
 
+    g_WorldMonitor.ResetTracking(
+        "저장 기록을 불러왔습니다. 사건 집계와 마을 관측을 새로 시작합니다.");
+    ResetMonitorObservations();
     sprintf_s(notice, "불러왔습니다. 당신의 선택은 그대로 남아 있습니다.");
 }
 
 void Travel(int next)
 {
+    RefreshMonitoring(true);
+    const std::string description =
+        std::string(districtNames[district]) + " → " + districtNames[next];
     district = next;
+    g_WorldMonitor.Record(game::WorldEventType::Travel, next, description, "player");
     g_PlayerX = 0;
     g_PlayerY = 0;
 
@@ -343,12 +368,18 @@ bool Near(float x, float y, float range = 65)
     return std::hypot(g_PlayerX - x, g_PlayerY - y) < range;
 }
 
+bool NearActor(const std::string &name, game::Vector2 fallback, float range = 65)
+{
+    const auto p = ActorPosition(name, fallback);
+    return g_PlayerActor.IsActive() && ActorCanInteract(name) && Near(p.x, p.y, range);
+}
+
 #include "QuestFlow.inl"
 #include "Tutorial.inl"
 
 void AttackWorld(bool skill)
 {
-    if (attackWait > 0 || (skill && (level < 2 || skillWait > 0)))
+    if (!g_PlayerActor.IsActive() || attackWait > 0 || (skill && (level < 2 || skillWait > 0)))
     {
         return;
     }
@@ -362,13 +393,19 @@ void AttackWorld(bool skill)
 
     for (int i = 0; i < 3; ++i)
     {
-        if (enemyHp[i] > 0 && Near(enemyX[i], enemyY, skill ? 200.0f : 105.0f))
+        if (enemyHp[i] > 0 &&
+            NearActor("enemy-" + std::to_string(i), {enemyX[i], enemyY}, skill ? 200.0f : 105.0f))
         {
             enemyHp[i] -= (skill ? 40 : 22) + weapon * 12 + level * 2;
 
             if (enemyHp[i] <= 0)
             {
                 respawn[i] = 30;
+                g_WorldMonitor.Record(game::WorldEventType::MonsterDefeated,
+                                      district,
+                                      "플레이어가 약탈자를 격퇴했습니다.",
+                                      "player",
+                                      MonitorMonsterId(i));
                 Reward(15);
                 coins += 5;
                 sprintf_s(notice, "약탈자 격퇴: 경험치 +15, 화폐 +5.");
@@ -389,8 +426,9 @@ void TickWorld(float dt)
         clockTime -= 24;
     }
 
-    if ((tutorialStage < 8 && tutorialPage >= 0) || QuestModal() || confirmReset ||
-        memoryView >= 0 || pendingChoice >= 0 || journal || (Completed() == 7 && ending == 0))
+    if (!g_PlayerActor.IsActive() || (tutorialStage < 8 && tutorialPage >= 0) || QuestModal() ||
+        confirmReset || memoryView >= 0 || pendingChoice >= 0 || journal ||
+        (Completed() == 7 && ending == 0))
     {
         return;
     }
@@ -407,11 +445,10 @@ void TickWorld(float dt)
 
     g_PlayerX = (std::max)(-570.f, (std::min)(570.f, g_PlayerX));
     g_PlayerY = (std::max)(-430.f, (std::min)(430.f, g_PlayerY));
-    // Building fronts occupy the northern band. Keep the ground footpoint outside.
-    if (g_PlayerY > 155 && g_PlayerY < 305 && std::fabs(g_PlayerX) > 75 &&
-        std::fabs(g_PlayerX) < 480)
+    // Collision follows the building actor, including its parent transform.
+    if (const game::Actor *building = g_Scene.BlockingAt({g_PlayerX, g_PlayerY}))
     {
-        g_PlayerY = 155;
+        g_PlayerY = building->WorldPosition().y + building->boundsMin.y;
     }
 
     if (tutorialStage < 8)
@@ -430,12 +467,19 @@ void TickWorld(float dt)
         {
             respawn[i] -= dt;
 
-            if (respawn[i] <= 0 && !Near(enemyX[i], enemyY, 130))
+            if (respawn[i] <= 0 &&
+                !Near(ActorPosition("enemy-" + std::to_string(i), {enemyX[i], enemyY}).x,
+                      ActorPosition("enemy-" + std::to_string(i), {enemyX[i], enemyY}).y,
+                      130))
             {
                 enemyHp[i] = 50 + district * 8;
+                g_WorldMonitor.Record(game::WorldEventType::MonsterRespawned,
+                                      district,
+                                      "약탈자가 다시 나타났습니다.",
+                                      MonitorMonsterId(i));
             }
         }
-        else if (hurtWait <= 0 && Near(enemyX[i], enemyY, 45))
+        else if (hurtWait <= 0 && NearActor("enemy-" + std::to_string(i), {enemyX[i], enemyY}, 45))
         {
             health -= 12;
             hurtWait = .8f;
@@ -449,6 +493,10 @@ void TickWorld(float dt)
 
     if (health <= 0)
     {
+        g_WorldMonitor.Record(game::WorldEventType::PlayerRescued,
+                              district,
+                              "쓰러진 플레이어를 주민이 구조했습니다.",
+                              "player");
         health = 100;
         g_PlayerX = g_PlayerY = 0;
         sprintf_s(notice, "주민이 당신을 데려왔습니다. 쉬면서 장비를 정비하고 다시 도전하세요.");

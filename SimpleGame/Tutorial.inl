@@ -157,18 +157,29 @@ const char *tutorialGoals[] = {"서우의 편지 읽기",
                                "서쪽 발판에서 월영거리로 이동",
                                "한유리와 대화"};
 
+game::Vector2 TutorialPosition()
+{
+    const game::Vector2 positions[] = {
+        {0, 0}, {0, 120}, {-160, 80}, {160, 80}, {290, 100}, {-160, 80}, {-520, 0}, {-160, 80}};
+    const char *actors[] = {"",
+                            "",
+                            residents[0].name,
+                            residents[1].name,
+                            "quest-object-0",
+                            residents[0].name,
+                            "warp-0",
+                            residents[2].name};
+    return ActorPosition(actors[tutorialStage], positions[tutorialStage]);
+}
+
 float TutorialX()
 {
-    const float x[] = {0, 0, -160, 160, 290, -160, -520, -160};
-
-    return x[tutorialStage];
+    return TutorialPosition().x;
 }
 
 float TutorialY()
 {
-    const float y[] = {0, 120, 80, 80, 100, 80, 0, 80};
-
-    return y[tutorialStage];
+    return TutorialPosition().y;
 }
 
 void TutorialInteract()
@@ -187,12 +198,22 @@ void TutorialInteract()
             if (tutorialStage == 2)
             {
                 progress[0].stage = 1;
+                g_WorldMonitor.Record(game::WorldEventType::QuestAccepted,
+                                      0,
+                                      questTitles[0],
+                                      "player",
+                                      MonitorNpcId(0));
                 tracked = 0;
             }
 
             if (tutorialStage == 3)
             {
                 progress[0].items = 1;
+                g_WorldMonitor.Record(game::WorldEventType::Rumor,
+                                      0,
+                                      quests[0][0].reply,
+                                      MonitorNpcId(1),
+                                      MonitorNpcId(0));
             }
 
 
@@ -238,6 +259,11 @@ void TutorialInteract()
         if (tutorialStage == 4)
         {
             progress[0].items = 2;
+            g_WorldMonitor.Record(game::WorldEventType::QuestProgress,
+                                  0,
+                                  "벤치 아래에서 회중시계를 찾았습니다.",
+                                  "player",
+                                  MonitorNpcId(0));
         }
 
         if (tutorialStage == 5)

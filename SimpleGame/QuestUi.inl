@@ -1,4 +1,4 @@
-void QuestIcon(float x, float y, int q)
+void BuildQuestIcon(float x, float y, int q)
 {
     if (q == 0)
     {
@@ -47,31 +47,26 @@ void QuestIcon(float x, float y, int q)
     }
 }
 
-void DrawQuestObjects()
+void QuestIcon(float x, float y, int q)
 {
-    for (int q = 0; q < 7; ++q)
+    const int phase =
+        q == 6 && (progress[q].items == 1 || progress[q].items == 2) ? progress[q].items : 0;
+    static const game::RectMesh *variants[7][3] = {};
+    auto &mesh = variants[q][phase];
+    if (!mesh)
     {
-        const auto *s = CurrentStep(q);
-
-        if (!s || s->map != district || s->npc >= 0)
-        {
-            continue;
-        }
-
-        DrawBox(s->x, s->y - 3, 20, 4, ink);
-        QuestIcon(s->x, s->y, q);
-        WorldLabel(s->x - 65, s->y + 40, s->goal, gold);
+        mesh = &g_MeshCache.Get(g_GeometryRevision + "quest-icon/" + std::to_string(q) + "/" +
+                                    std::to_string(phase),
+                                [q]()
+                                {
+                                    return CaptureMesh(
+                                        [q]()
+                                        {
+                                            BuildQuestIcon(0, 0, q);
+                                        });
+                                });
     }
-
-    if (district == 1 && progress[3].items >= 2)
-    {
-        QuestIcon(310, 110, 3);
-    }
-
-    if (district == 4 && progress[6].items >= 7)
-    {
-        QuestIcon(310, 60, 6);
-    }
+    DrawMesh(*mesh, x, y);
 }
 
 bool DrawQuestOverlay()
