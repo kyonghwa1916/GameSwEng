@@ -350,6 +350,10 @@ void AdvanceQuest(int q)
 
 void FinishRequest(int q)
 {
+    if (q < 0 || q >= 7 || progress[q].stage != 2)
+    {
+        return;
+    }
     progress[q].stage = 3;
     g_WorldMonitor.Record(game::WorldEventType::QuestCompleted,
                           residents[q].map,

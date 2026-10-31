@@ -1,0 +1,7 @@
+# Copy this table into <project>/.codex/config.toml, keeping other settings.
+# Node.js 20+ must be available to Codex. An absolute node.exe path also works.
+[mcp_servers.simplegame]
+command = "node"
+args = ['C:\path\to\project\tools\game-mcp\server.mjs']
+startup_timeout_sec = 10
+tool_timeout_sec = 15

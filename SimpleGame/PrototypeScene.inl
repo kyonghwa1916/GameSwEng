@@ -56,7 +56,10 @@ void AddWorldText(Actor &parent,
 void DrawPlayerActor(const Actor &actor)
 {
     const auto p = actor.WorldPosition();
-    Person(p.x, p.y, {.70f, .22f, .28f}, keys['w'] || keys['a'] || keys['s'] || keys['d']);
+    Person(p.x,
+           p.y,
+           playerFlash > 0 ? paper : Color{.70f, .22f, .28f},
+           keys['w'] || keys['a'] || keys['s'] || keys['d']);
 }
 
 Actor &AddCachedPixelActor(Actor &parent,
@@ -369,14 +372,14 @@ void InitializeScene()
             0,
             [i]()
             {
-                Person(0, 0, {.55f, .13f, .19f});
+                Person(0, 0, enemyFlash[i] > 0 ? paper : Color{.55f, .13f, .19f});
                 DrawBox(0, 48, 25, 4, ink);
                 const float hp = (std::min)(1.f, enemyHp[i] / (50 + district * 8));
                 DrawBox(-23 + 23 * hp, 48, 23 * hp, 2, {.82f, .25f, .24f});
             },
             [i](Actor &self, float)
             {
-                self.visible = enemyHp[i] > 0;
+                self.visible = tutorialStage >= 8 && enemyHp[i] > 0;
             },
             RenderPass::World,
             true);
@@ -464,6 +467,7 @@ void InitializeScene()
         });
 
     Actor &effects = g_Scene.Add(std::unique_ptr<Actor>(new Actor("effects")));
+    AddPixelActor(effects, "objective-beacon", {}, 15, DrawObjectiveBeacon);
     AddPixelActor(effects,
                   "rain",
                   {},
@@ -475,7 +479,21 @@ void InitializeScene()
                       g_RainOffset = std::fmod(g_RainOffset + dt * 220, 860.f);
                   });
 
-    Actor &ui = g_Scene.Add(std::unique_ptr<Actor>(new Actor("ui")));
+    Actor &ui = g_Scene.Add(std::unique_ptr<Actor>(new FunctionalActor(
+        "ui",
+        {},
+        [](Actor &self, float)
+        {
+            const bool showHud = (tutorialStage >= 8 || tutorialPage < 0) && !helpOpen &&
+                                 !confirmExit && !confirmReset;
+            for (const auto &child : self.Children())
+            {
+                if (child->Name() != "tutorial" && child->Name() != "dialogue-and-journal")
+                {
+                    child->visible = showHud;
+                }
+            }
+        })));
     AddPixelActor(ui, "vitals", {}, 10, DrawVitals, {}, RenderPass::Overlay);
     AddPixelActor(ui, "district-title", {}, 10, DrawDistrictHud, {}, RenderPass::Overlay);
     AddPixelActor(ui, "quest-tracker", {}, 10, DrawQuestTracker, {}, RenderPass::Overlay);
@@ -483,8 +501,9 @@ void InitializeScene()
     AddPixelActor(ui, "inventory", {}, 10, DrawInventoryHud, {}, RenderPass::Overlay);
     AddPixelActor(ui, "actions", {}, 10, DrawActionsHud, {}, RenderPass::Overlay);
     AddPixelActor(ui, "controls", {}, 10, DrawControlsHud, {}, RenderPass::Overlay);
+    AddPixelActor(ui, "navigation", {}, 10, DrawNavigationHud, {}, RenderPass::Overlay);
     AddPixelActor(ui, "interaction-hint", {}, 10, DrawInteractionHint, {}, RenderPass::Overlay);
-    AddPixelActor(ui, "dialogue-and-journal", {}, 20, DrawModalHud, {}, RenderPass::Overlay);
+    AddPixelActor(ui, "dialogue-and-journal", {}, 40, DrawModalHud, {}, RenderPass::Overlay);
     AddPixelActor(
         ui,
         "tutorial",
@@ -493,7 +512,7 @@ void InitializeScene()
         DrawTutorial,
         [](Actor &self, float)
         {
-            self.visible = !confirmReset;
+            self.visible = !confirmReset && !confirmExit && !helpOpen;
         },
         RenderPass::Overlay);
 

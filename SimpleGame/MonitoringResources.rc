@@ -1,4 +1,4 @@
 // Local dashboard bundled into the executable; no post-build copying required.
-"MONITOR_HTML" RCDATA "monitoring\\index.html"
-"MONITOR_CSS" RCDATA "monitoring\\dashboard.css"
-"MONITOR_JS" RCDATA "monitoring\\dashboard.js"
+MONITOR_HTML RCDATA "monitoring\\index.html"
+MONITOR_CSS RCDATA "monitoring\\dashboard.css"
+MONITOR_JS RCDATA "monitoring\\dashboard.js"

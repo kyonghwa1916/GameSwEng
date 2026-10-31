@@ -1,0 +1,276 @@
+// Exercises the production game state machine without creating an OpenGL window.
+// Internal functions remain private to the game; this test includes their translation unit.
+#include "../SimpleGame/GameApplication.cpp"
+#include <stdexcept>
+
+namespace
+{
+int checks = 0;
+
+void Check(bool condition, const char *message)
+{
+    ++checks;
+    if (!condition)
+    {
+        throw std::runtime_error(message);
+    }
+}
+
+void Press(unsigned char key)
+{
+    KeyInput(key, 0, 0);
+    keys[key] = false;
+    g_Scene.Update(0);
+}
+
+void WalkTo(float x, float y)
+{
+    int frames = 0;
+    while (std::hypot(g_PlayerX - x, g_PlayerY - y) > 3 && frames++ < 1200)
+    {
+        keys['a'] = g_PlayerX > x + 2;
+        keys['d'] = g_PlayerX < x - 2;
+        keys['s'] = g_PlayerY > y + 2;
+        keys['w'] = g_PlayerY < y - 2;
+        g_Scene.Update(1.f / 60);
+    }
+    std::fill(std::begin(keys), std::end(keys), false);
+    Check(frames < 1200, "Walking route blocked");
+}
+
+void ReadTutorial()
+{
+    int pages = 0;
+    while (tutorialPage >= 0 && pages++ < 20)
+    {
+        Press(' ');
+    }
+    Check(pages < 20, "Tutorial dialogue cannot finish");
+}
+
+void Visit(int map, float x, float y)
+{
+    if (district != map)
+    {
+        Travel(map);
+    }
+    g_PlayerX = x;
+    g_PlayerY = y;
+    g_Scene.Update(0);
+}
+
+void SelectQuestAtNpc(int q, int npc)
+{
+    Visit(residents[npc].map, residents[npc].x, residents[npc].y);
+    Press(' ');
+    Check(talkNpc == npc, "NPC dialogue did not open");
+    const auto option = std::find(talkOptions.begin(), talkOptions.end(), q);
+    Check(option != talkOptions.end(), "Required quest dialogue missing");
+    Press(static_cast<unsigned char>('1' + (option - talkOptions.begin())));
+}
+
+void CloseResult(int choice)
+{
+    for (int i = 0; i < 10; ++i)
+    {
+        if (acceptedQuest >= 0 || readQuest >= 0 || memoryView >= 0)
+        {
+            Press(' ');
+        }
+        else if (pendingChoice >= 0)
+        {
+            Press(static_cast<unsigned char>('0' + choice));
+        }
+        else if (repairing)
+        {
+            Press('2');
+            Press('1');
+            Press('3');
+        }
+        else
+        {
+            return;
+        }
+    }
+    Check(false, "Quest modal cannot close");
+}
+
+void CompleteQuest(int q, int choice)
+{
+    if (progress[q].stage == 0)
+    {
+        SelectQuestAtNpc(q, q);
+        CloseResult(choice);
+    }
+    int steps = 0;
+    while (progress[q].stage == 1 && steps++ < 15)
+    {
+        const auto *step = CurrentStep(q);
+        Check(step != nullptr, "Active quest has no step");
+        if (step->npc >= 0)
+        {
+            SelectQuestAtNpc(q, step->npc);
+        }
+        else
+        {
+            Visit(step->map, step->x, step->y);
+            Press(' ');
+        }
+        CloseResult(choice);
+    }
+    Check(progress[q].stage == 2, "Quest did not reach reporting phase");
+    SelectQuestAtNpc(q, q);
+    Check(progress[q].stage == 3, "Quest report did not complete");
+    const int beforeCoins = coins;
+    FinishRequest(q);
+    Check(coins == beforeCoins, "Repeated report duplicated rewards");
+}
+} // namespace
+
+int main()
+{
+    SetConsoleOutputCP(CP_UTF8);
+    try
+    {
+        Check(FindResourceW(nullptr, L"MONITOR_HTML", MAKEINTRESOURCEW(10)) != nullptr,
+              "Dashboard HTML resource is missing");
+        Check(FindResourceW(nullptr, L"MONITOR_CSS", MAKEINTRESOURCEW(10)) != nullptr,
+              "Dashboard CSS resource is missing");
+        Check(FindResourceW(nullptr, L"MONITOR_JS", MAKEINTRESOURCEW(10)) != nullptr,
+              "Dashboard JS resource is missing");
+        g_SaveDirectory =
+            game::ExecutableDirectory() + L"/qa-" + std::to_wstring(GetCurrentProcessId());
+        Check(game::EnsureDirectory(g_SaveDirectory), "Cannot create isolated QA directory");
+        const auto fixedWidth = [](wchar_t)
+        {
+            return 16.f;
+        };
+        const auto wrapped = LayoutUiText(L"가나다라마바사아자차카타파하", 64, 4, fixedWidth);
+        Check(wrapped.size() == 4 && wrapped[0] == L"가나다라",
+              "Korean text does not wrap at panel bounds");
+        const auto shortened = LayoutUiText(L"가나다라마바사", 64, 1, fixedWidth);
+        Check(shortened.size() == 1 && shortened[0] == L"가나다…",
+              "Single-line ellipsis exceeds its panel");
+        Check(LayoutUiText(L"첫 줄\n둘째 줄", 200, 2, fixedWidth).size() == 2,
+              "Explicit text newline ignored");
+        g_MeshCache.Initialize(g_SaveDirectory + L"/mesh_cache",
+                               [](const std::string &)
+                               {
+                               });
+        InitializeScene();
+        ResetWorld();
+
+        // The first chapter is played with actual key handling, movement, collision and warps.
+        ReadTutorial();
+        Check(tutorialStage == 1, "Opening did not lead to exploration");
+        Press(' ');
+        Check(tutorialPage == -1, "Distant interaction advanced tutorial");
+        for (int stage = 1; stage <= 5; ++stage)
+        {
+            Check(tutorialStage == stage, "Unexpected tutorial stage");
+            WalkTo(TutorialX(), TutorialY());
+            Press(' ');
+            Check(tutorialPage == 0, "Tutorial target cannot be interacted with");
+            Check(SaveWorld() && LoadWorld(), "Tutorial save/load round trip failed");
+            const int rewardCoins = coins;
+            ReadTutorial();
+            Check(coins == rewardCoins, "Tutorial dialogue duplicated rewards");
+        }
+        Check(coins == 10 && experience == 30, "First request reward incorrect");
+        Check(progress[0].items == 2, "Watch acquisition was not recorded");
+        WalkTo(warpX[0], warpY[0]);
+        Press(' ');
+        Check(tutorialStage == 7 && district == 1, "First warp did not reach Moonlight Street");
+        WalkTo(TutorialX(), TutorialY());
+        Press(' ');
+        ReadTutorial();
+        Check(tutorialStage == 8 && tracked == 2, "First chapter did not finish");
+        SpecialKeyInput(GLFW_KEY_F1, 0, 0);
+        const float pausedX = g_PlayerX;
+        keys['d'] = true;
+        TickWorld(.05f);
+        Check(helpOpen && g_PlayerX == pausedX, "Help panel did not pause movement");
+        Press(27);
+        Check(!helpOpen && !confirmExit, "Escape did not close help safely");
+        std::fill(std::begin(keys), std::end(keys), false);
+        Press(27);
+        Check(confirmExit, "Escape immediately exited instead of opening confirmation");
+        Press('2');
+        Check(!confirmExit, "Exit confirmation could not be cancelled");
+        Visit(0, -270, 320);
+        keys['s'] = true;
+        for (int i = 0; i < 30; ++i)
+        {
+            g_Scene.Update(.016f);
+        }
+        Check(g_PlayerY > 305, "Northern building collision teleported player south");
+        std::fill(std::begin(keys), std::end(keys), false);
+        Visit(0, -485, 200);
+        keys['d'] = keys['w'] = true;
+        g_Scene.Update(.05f);
+        Check(g_PlayerX < -480 && g_PlayerY > 200,
+              "Wall collision failed to slide along free axis");
+        std::fill(std::begin(keys), std::end(keys), false);
+        std::puts("PASS: first chapter, real movement, reward idempotency and page saves");
+
+        for (int q = 0; q < 7; ++q)
+        {
+            CompleteQuest(q, 1);
+        }
+        Check(Completed() == 7, "All seven requests did not complete");
+        Press('2');
+        Check(ending == 2, "Final ending choice failed");
+        const int savedCoins = coins;
+        Check(SaveWorld(), "Completed game did not save");
+        coins = 0;
+        Check(LoadWorld() && coins == savedCoins && ending == 2, "Completed save did not restore");
+        std::puts("PASS: seven requests, repair, choices, ending and completed save");
+
+        ResetWorld();
+        tutorialStage = 8;
+        tutorialPage = -1;
+        CompleteQuest(4, 2);
+        Check(progress[4].items == 4 && progress[4].choice == 2,
+              "Delivery-first letter branch failed");
+
+        // A malformed save must leave the current live state and open dialogue intact.
+        Visit(1, residents[2].x, residents[2].y);
+        Press(' ');
+        const int beforeNpc = talkNpc;
+        const int beforeDistrict = district;
+        const int beforeCoins = coins;
+        std::ofstream broken(SavePath().c_str());
+        broken << "LASTLIGHT5\n0 0 0 1 0 0 0 0 0\n";
+        for (int q = 0; q < 7; ++q)
+        {
+            broken << "0 0 0 0\n";
+        }
+        broken << "99 0\n";
+        broken.close();
+        Check(!LoadWorld(), "Invalid tutorial save accepted");
+        Check(talkNpc == beforeNpc && district == beforeDistrict && coins == beforeCoins,
+              "Invalid save mutated live state or dialogue");
+        std::puts("PASS: alternate letter branch and transactional invalid-save rejection");
+
+        ClearQuestModal();
+        memoryView = pendingChoice = -1;
+        journal = false;
+        coins = 80;
+        weapon = 0;
+        Press('u');
+        Check(weapon == 1 && coins == 40, "Upgrade cost incorrect");
+        Check(LoadWorld() && weapon == 1 && coins == 40, "Upgrade was not persisted");
+        const auto normalDirectory = g_SaveDirectory;
+        g_SaveDirectory += L"/missing-parent/missing-child";
+        Check(!SaveWorld(), "Unwritable save reported success");
+        g_SaveDirectory = normalDirectory;
+        std::printf("PASS: persistent upgrade and explicit save failure (%d checks total)\n",
+                    checks);
+        return 0;
+    }
+    catch (const std::exception &error)
+    {
+        std::fprintf(stderr, "FAIL after %d checks: %s\n", checks, error.what());
+        return 1;
+    }
+}

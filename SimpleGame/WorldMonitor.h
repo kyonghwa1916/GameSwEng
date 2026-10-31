@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -23,7 +24,7 @@ enum class WorldEventType
 
 struct MonitorNpc
 {
-    std::string id, name, status;
+    std::string id, name, status, questTitle, questGoal;
     int townId = 0, questStage = 0, questDone = 0, questTotal = 0, choice = 0;
     float x = 0, y = 0;
     float health = -1;
@@ -51,10 +52,28 @@ struct MonitorMonster
 struct MonitorSnapshot
 {
     int currentTown = 0, playerLevel = 1;
+    int playerExperience = 0, playerCoins = 0, playerWeapon = 0, completedQuests = 0, ending = 0;
     float playerHealth = 0, playerX = 0, playerY = 0, gameHour = 0;
+    int tutorialStage = 0, tutorialPage = 0;
+    bool journalOpen = false, modalOpen = false, resetPending = false;
+    bool helpOpen = false, exitPending = false, hasNavigation = false;
+    int destinationTown = 0;
+    float targetX = 0, targetY = 0;
+    std::string navigationLabel;
+    std::string notice;
+    std::string speaker, dialogue, objective;
+    std::vector<std::string> options;
     std::vector<MonitorNpc> npcs;
     std::vector<MonitorTown> towns;
     std::vector<MonitorMonster> monsters;
+};
+
+struct MonitorCommand
+{
+    unsigned long long id = 0;
+    std::string kind, name;
+    int durationMs = 0;
+    std::chrono::steady_clock::time_point expiresAt;
 };
 
 // Game thread supplies typed state/events. HTTP thread only reads a copied JSON payload.
@@ -76,6 +95,9 @@ class WorldMonitor
                 const std::string &actorId = {},
                 const std::string &targetId = {});
     void ResetTracking(const std::string &reason);
+    // Called only by the game thread. Network requests enqueue bounded commands.
+    bool TakeCommand(MonitorCommand &command);
+    void FinishCommand(unsigned long long id, bool success, const std::string &message);
 
   private:
     struct Impl;

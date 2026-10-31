@@ -39,10 +39,72 @@ void RefreshMonitoring(bool force)
     game::MonitorSnapshot snapshot;
     snapshot.currentTown = district;
     snapshot.playerLevel = level;
+    snapshot.playerExperience = experience;
+    snapshot.playerCoins = coins;
+    snapshot.playerWeapon = weapon;
+    snapshot.completedQuests = Completed();
+    snapshot.ending = ending;
     snapshot.playerHealth = health;
     snapshot.playerX = g_PlayerX;
     snapshot.playerY = g_PlayerY;
     snapshot.gameHour = clockTime;
+    snapshot.tutorialStage = tutorialStage;
+    snapshot.tutorialPage = tutorialPage;
+    snapshot.journalOpen = journal;
+    snapshot.modalOpen = QuestModal() || tutorialPage >= 0 || memoryView >= 0 || pendingChoice >= 0;
+    snapshot.resetPending = confirmReset;
+    snapshot.helpOpen = helpOpen;
+    snapshot.exitPending = confirmExit;
+    NavigationGoal navigation;
+    snapshot.hasNavigation = CurrentNavigation(navigation);
+    if (snapshot.hasNavigation)
+    {
+        snapshot.destinationTown = navigation.map;
+        snapshot.targetX = navigation.position.x;
+        snapshot.targetY = navigation.position.y;
+        snapshot.navigationLabel = navigation.label;
+    }
+    snapshot.notice = notice;
+    if (tutorialStage < 8)
+    {
+        snapshot.objective = tutorialGoals[tutorialStage];
+        if (tutorialPage >= 0 &&
+            tutorialPage < static_cast<int>(tutorialScenes[tutorialStage].size()))
+        {
+            const auto &line = tutorialScenes[tutorialStage][tutorialPage];
+            snapshot.speaker = line.speaker;
+            snapshot.dialogue = std::string(line.first) + "\n" + line.second;
+        }
+    }
+    else if (talkNpc >= 0)
+    {
+        snapshot.speaker = residents[talkNpc].name;
+        for (int q : talkOptions)
+        {
+            snapshot.options.push_back(std::string(questTitles[q]) + " · " + GoalText(q));
+        }
+    }
+    else if (acceptedQuest >= 0)
+    {
+        snapshot.objective = GoalText(acceptedQuest);
+        snapshot.dialogue =
+            std::string(questTitles[acceptedQuest]) + "\n" + ItemText(acceptedQuest);
+    }
+    else if (readQuest >= 0)
+    {
+        snapshot.speaker = readSnapshot.npc >= 0 ? residents[readSnapshot.npc].name : "조사 결과";
+        snapshot.objective = readSnapshot.goal;
+        snapshot.dialogue = readSnapshot.reply;
+    }
+    else if (repairing)
+    {
+        snapshot.objective = "전선 연결 → 전구 끼우기 → 점등";
+        snapshot.options = {"전구 끼우기", "전선 연결", "점등"};
+    }
+    else if (pendingChoice >= 0)
+    {
+        snapshot.options = {residents[pendingChoice].a, residents[pendingChoice].b};
+    }
     const int tutorialNpc = tutorialPage < 0                           ? -1
                             : tutorialStage == 2 || tutorialStage == 5 ? 0
                             : tutorialStage == 3                       ? 1
@@ -61,7 +123,7 @@ void RefreshMonitoring(bool force)
         monster.x = position.x;
         monster.y = position.y;
         const game::Actor *actor = g_Scene.Find("enemy-" + std::to_string(i));
-        monster.enabled = actor && actor->IsActive();
+        monster.enabled = actor && actor->IsActive() && actor->IsVisible();
         snapshot.monsters.push_back(monster);
     }
     int living = 0;
@@ -105,6 +167,8 @@ void RefreshMonitoring(bool force)
             npc.enabled = actor && actor->IsActive();
             npc.visible = actor && actor->IsVisible();
             npc.questStage = progress[i].stage;
+            npc.questTitle = questTitles[i];
+            npc.questGoal = GoalText(i);
             npc.questDone = progress[i].items;
             npc.questTotal = static_cast<int>(quests[i].size());
             npc.choice = progress[i].choice;

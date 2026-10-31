@@ -1,0 +1,80 @@
+SimpleGame MCP 연결
+
+구조
+Codex → Node.js MCP stdio 서버 → 127.0.0.1:8765 → 게임 스레드의 명령 큐
+Unreal Engine이나 Unreal MCP 플러그인은 사용하지 않는다.
+서버는 Node.js 20 이상에서 실행하며 npm 패키지 설치는 필요 없다.
+
+시작하기
+1. 변경한 게임을 Visual Studio 2022 이상(v143 도구)에서 다시 빌드하고 실행한다.
+   기존 실행 파일에는 조작 API가 없으므로 반드시 새 코드로 빌드해야 한다.
+2. 프로젝트 .codex/config.toml의 mcp_servers.simplegame 설정을 사용한다.
+   설정 예제: tools/game-mcp/codex.config.toml
+   args는 server.mjs의 절대 경로다. 프로젝트를 옮기면 수정한다.
+   command는 Codex에서 실행할 수 있는 node.exe 경로다.
+   node가 PATH에 없으면 설치된 Node.js 20+의 절대 경로로 지정한다.
+3. Codex를 재시작하거나 MCP 연결을 다시 로드한다.
+4. 다음과 같이 요청한다.
+   - "현재 게임의 NPC와 각 의뢰 진행 상태를 보여줘."
+   - "현재 화면의 대사와 목표를 확인해줘."
+   - "플레이어를 오른쪽으로 500ms 이동하고 좌표를 확인해줘."
+   - "상호작용을 한 번 실행하고 다음 대사를 읽어줘."
+
+도구
+game_get_state(section): all/player/ui/npcs/towns/monsters/events 중 선택. 기본 all.
+  ui에는 튜토리얼 단계, 대사, 목표, 선택지, 일지·대화창 상태와 알림이 포함된다.
+  NPC 항목에는 의뢰 제목·목표·단계가 포함된다.
+game_move(direction, duration_ms): up/down/left/right, 1~2000ms. 기본 300ms.
+game_action(action): interact, attack, skill, upgrade, journal, rain, postfx,
+  choice_1~choice_7, cancel.
+game_command_status(id, session_id): 명령 제출 때 받은 id와 sessionId를 사용한다.
+
+조작의 의미
+이동은 기존 충돌·튜토리얼·대화창 규칙을 따른다. 대화 중에는 이동하지 않을 수 있다.
+이동 시간은 실제 경과 시간 기준이며 정지·최소화·낮은 프레임률의 영향을 받는다.
+물리 키보드 상태는 프레임마다 보존하고 원격 입력은 해당 갱신 동안만 적용한다.
+공격·스킬의 재사용 대기시간, 업그레이드 비용과 진행 조건은 기존 규칙을 따른다.
+선택·의뢰 진행은 기존 게임 로직에 따라 자동 저장될 수 있다.
+cancel은 의뢰/일지/회상/선택 창을 닫는다. 튜토리얼 대사는 interact로 진행한다.
+게임 종료·저장 불러오기·새 게임 초기화·임의 코드 실행·좌표 강제 변경은 제공하지 않는다.
+로컬 키보드에서 초기화 확인창을 연 경우 원격 명령은 거부된다.
+
+명령 처리
+HTTP 스레드는 게임 변수나 액터에 직접 접근하지 않는다.
+POST /api/commands에 text/plain 본문으로 "move right 500" 또는 "action interact"를
+보내며 X-Game-Control: 1 헤더가 필요하다. 수신 즉시 202 영수증을 반환한다.
+GET /api/commands/<id>로 queued/running/completed/rejected/expired를 확인한다.
+completed는 입력 처리 완료다. 이동 성공·공격 적중·의뢰 성공을 보증하지 않는다.
+MCP 도구는 완료 후의 스냅샷도 반환하므로 실제 결과를 확인한다.
+명령은 접수 후 5초가 지나면 만료되고, 남아 있는 미처리 입력은 실행하지 않는다.
+만료된 이동은 이미 일부 진행되었을 수 있다. 오류만 보고 같은 명령을 재전송하지 않는다.
+통신이 끊기면 영수증을 유지해 결과 불명 상태를 반환한다.
+POST 응답 자체가 유실되면 id를 알 수 없으므로 상태를 확인하고 자동 재전송하지 않는다.
+대기·실행 명령은 최대 32개이며, 영수증은 최근 최대 160개까지 유지한다.
+sessionId가 다르면 게임을 재시작한 것이므로 이전 명령 id로 새 실행을 판단하지 않는다.
+
+연결 범위
+HTTP 서버는 기존과 같이 127.0.0.1에만 바인딩한다.
+조작 요청은 Origin 헤더가 있으면 거부하며 브라우저용 CORS 쓰기를 허용하지 않는다.
+대시보드 조회와 GET /api/state는 그대로 사용할 수 있다.
+MCP의 stdout은 JSON-RPC 메시지만 출력한다.
+기본 포트를 바꾸려면 게임과 MCP 프로세스 모두에 같은 GAME_MONITOR_PORT를 지정한다.
+Codex 설정 예:
+  [mcp_servers.simplegame.env]
+  GAME_MONITOR_PORT = "9876"
+게임에도 같은 환경 변수를 지정한 뒤 재시작해야 한다.
+
+검증
+  node --test tools/game-mcp/server.test.mjs
+가짜 로컬 게임 서버로 초기화·조회·조작·세션 변경·만료·오류·stdio 전송을 검증한다.
+현재 검증: Node 테스트 8개, 게임 로직 174개 조건 검사, 실제 HTTP 검사 11개 통과.
+실행 중인 게임에 MCP 명령 63개를 보내 첫 장 전체를 완료했다.
+실제 게임의 빌드·렌더링·로컬 MCP 조작은 확인했으며, Codex의 도구 목록 로드는
+앱 재시작 또는 MCP 연결 새로고침 후 확인한다.
+실제 HTTP 검사: node tools/game-mcp/http-smoke.mjs
+첫 장 자동 플레이: node tools/game-mcp/playthrough.mjs
+자동 플레이는 별도 폴더의 첫 페이지인 새 검증 게임에서만 실행한다. 진행은 자동 저장된다.
+
+프로토콜 참고
+https://modelcontextprotocol.io/specification/2025-06-18/basic/transports
+https://modelcontextprotocol.io/specification/2025-06-18/server/tools

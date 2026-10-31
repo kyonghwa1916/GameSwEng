@@ -9,6 +9,7 @@
 #include <map>
 #include <vector>
 #include <utility>
+#include <iterator>
 #include <windows.h>
 
 #include "SceneGraph.h"
@@ -55,6 +56,8 @@ game::FrameProfiler g_FrameProfiler;
 game::WorldMonitor g_WorldMonitor;
 void RefreshMonitoring(bool force = false);
 void ResetMonitorObservations();
+void BeginRemoteInput();
+void EndRemoteInput();
 std::string MonitorNpcId(int index);
 std::string MonitorMonsterId(int index);
 game::BatchRenderer g_BatchRenderer;
@@ -105,6 +108,7 @@ uniform vec2 u_InvResolution;
 uniform float u_Exposure;
 uniform float u_Memory;
 uniform float u_Effects;
+uniform float u_Shade;
 
 void main()
 {
@@ -136,7 +140,7 @@ void main()
     if(u_Effects < 0.5) color = clamp(texture(u_Scene, v_Uv).rgb, 0.0, 1.0);
     float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
     color = mix(color, vec3(luminance), u_Memory * 0.85);
-    FragColor = vec4(color, 1.0);
+    FragColor = vec4(color * u_Shade, 1.0);
 }
 )";
 
@@ -321,6 +325,13 @@ void ApplyPostProcess()
     glUniform1f(glGetUniformLocation(g_PostProcessProgram, "u_Memory"),
                 InMemoryScene() ? 1.0f : 0.0f);
     glUniform1f(glGetUniformLocation(g_PostProcessProgram, "u_Effects"), postFx ? 1.0f : 0.0f);
+    const bool reading = tutorialStage < 8 && tutorialPage >= 0;
+    const bool modal = QuestModal() || journal || memoryView >= 0 || pendingChoice >= 0 ||
+                       helpOpen || confirmReset || confirmExit || (Completed() == 7 && ending == 0);
+    glUniform1f(glGetUniformLocation(g_PostProcessProgram, "u_Shade"),
+                reading ? .68f
+                : modal ? .48f
+                        : 1.f);
 
     GLint position = glGetAttribLocation(g_PostProcessProgram, "a_Position");
     glEnableVertexAttribArray(position);
@@ -360,7 +371,15 @@ void RenderScene()
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, g_FramebufferWidth, g_FramebufferHeight);
     glClear(GL_COLOR_BUFFER_BIT);
-    if (postFx || InMemoryScene())
+    const int viewWidth = (std::min)(g_FramebufferWidth, g_FramebufferHeight * 16 / 9);
+    const int viewHeight = viewWidth * 9 / 16;
+    const int viewX = (g_FramebufferWidth - viewWidth) / 2;
+    const int viewY = (g_FramebufferHeight - viewHeight) / 2;
+    glViewport(viewX, viewY, viewWidth, viewHeight);
+    const bool uiModal = (tutorialStage < 8 && tutorialPage >= 0) || QuestModal() || journal ||
+                         memoryView >= 0 || pendingChoice >= 0 || helpOpen || confirmReset ||
+                         confirmExit || (Completed() == 7 && ending == 0);
+    if (postFx || InMemoryScene() || uiModal)
     {
         ApplyPostProcess();
     }
@@ -371,10 +390,10 @@ void RenderScene()
                           0,
                           kWindowWidth,
                           kWindowHeight,
-                          0,
-                          0,
-                          g_FramebufferWidth,
-                          g_FramebufferHeight,
+                          viewX,
+                          viewY,
+                          viewX + viewWidth,
+                          viewY + viewHeight,
                           GL_COLOR_BUFFER_BIT,
                           GL_LINEAR);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -399,9 +418,10 @@ void Idle()
     float dt = static_cast<float>((std::min)(0.05, now - previous));
     previous = now;
     g_Scene.Update(0);
+    BeginRemoteInput();
     g_Scene.Update(dt);
+    EndRemoteInput();
     RefreshMonitoring();
-
 }
 
 void KeyInput(unsigned char key, int, int)
@@ -411,6 +431,26 @@ void KeyInput(unsigned char key, int, int)
     if (key >= 'A' && key <= 'Z')
     {
         key += 'a' - 'A';
+    }
+    if (confirmExit)
+    {
+        if (key == '1' && SaveWorld(true))
+        {
+            glfwSetWindowShouldClose(g_Window, GLFW_TRUE);
+        }
+        else if (key == '2' || key == 27)
+        {
+            confirmExit = false;
+        }
+        return;
+    }
+    if (helpOpen)
+    {
+        if (key == 27 || key == ' ')
+        {
+            helpOpen = false;
+        }
+        return;
     }
     if (confirmReset)
     {
@@ -433,8 +473,8 @@ void KeyInput(unsigned char key, int, int)
         }
         if (key == 27)
         {
-            SaveWorld();
-            glfwSetWindowShouldClose(g_Window, GLFW_TRUE);
+            confirmExit = true;
+            std::fill(std::begin(keys), std::end(keys), false);
             return;
         }
         if (tutorialPage < 0)
@@ -477,8 +517,8 @@ void KeyInput(unsigned char key, int, int)
         }
         else
         {
-            SaveWorld();
-            glfwSetWindowShouldClose(g_Window, GLFW_TRUE);
+            confirmExit = true;
+            std::fill(std::begin(keys), std::end(keys), false);
         }
         return;
     }
@@ -523,6 +563,7 @@ void KeyInput(unsigned char key, int, int)
         {
             coins -= 40;
             ++weapon;
+            SaveWorld();
             sprintf_s(notice, "장비를 강화했습니다. 공격력이 증가합니다.");
         }
         else
@@ -542,6 +583,16 @@ void KeyInput(unsigned char key, int, int)
 
 void SpecialKeyInput(int key, int, int)
 {
+    if (key == GLFW_KEY_F1)
+    {
+        helpOpen = !helpOpen;
+        std::fill(std::begin(keys), std::end(keys), false);
+        return;
+    }
+    if (confirmExit || helpOpen)
+    {
+        return;
+    }
     if (key == GLFW_KEY_F8)
     {
         confirmReset = true;
@@ -557,7 +608,7 @@ void SpecialKeyInput(int key, int, int)
     }
     if (key == GLFW_KEY_F5)
     {
-        SaveWorld();
+        SaveWorld(true);
         return;
     }
     if (key == GLFW_KEY_F9)
@@ -580,6 +631,119 @@ void SpecialKeyInput(int key, int, int)
     if (key == GLFW_KEY_RIGHT)
     {
         keys['d'] = true;
+    }
+}
+
+game::MonitorCommand g_RemoteCommand;
+bool g_RemoteActive = false, g_RemoteInputApplied = false;
+bool g_LocalKeys[256] = {};
+std::chrono::steady_clock::time_point g_RemoteEnd;
+
+void BeginRemoteInput()
+{
+    using Clock = std::chrono::steady_clock;
+    if (g_RemoteActive && Clock::now() >= g_RemoteCommand.expiresAt)
+    {
+        g_WorldMonitor.FinishCommand(g_RemoteCommand.id, false, "Command expired");
+        g_RemoteActive = false;
+    }
+    if (g_RemoteActive && Clock::now() >= g_RemoteEnd)
+    {
+        RefreshMonitoring(true);
+        g_WorldMonitor.FinishCommand(
+            g_RemoteCommand.id, true, "Input dispatched; inspect state for gameplay outcome");
+        g_RemoteActive = false;
+    }
+    if (!g_RemoteActive)
+    {
+        if (!g_WorldMonitor.TakeCommand(g_RemoteCommand))
+        {
+            return;
+        }
+        g_RemoteActive = true;
+        g_RemoteEnd = Clock::now() + std::chrono::milliseconds(g_RemoteCommand.durationMs);
+    }
+    if (confirmReset || confirmExit || helpOpen)
+    {
+        g_WorldMonitor.FinishCommand(
+            g_RemoteCommand.id,
+            false,
+            "Close the local confirmation/help panel before remote control");
+        g_RemoteActive = false;
+        return;
+    }
+    // Preserve physical keyboard state; remote held keys exist for this update only.
+    std::copy(std::begin(keys), std::end(keys), std::begin(g_LocalKeys));
+    g_RemoteInputApplied = true;
+    const auto &name = g_RemoteCommand.name;
+    if (g_RemoteCommand.kind == "move")
+    {
+        keys['w'] = keys['s'] = keys['a'] = keys['d'] = false;
+        keys[name == "up" ? 'w' : name == "down" ? 's' : name == "left" ? 'a' : 'd'] = true;
+    }
+    else if (name == "cancel")
+    {
+        // Escape can save and exit the game. Cancel only closes in-game panels.
+        ClearQuestModal();
+        journal = false;
+        memoryView = pendingChoice = -1;
+    }
+    else
+    {
+        unsigned char key = 0;
+        if (name == "interact")
+        {
+            key = ' ';
+        }
+        else if (name == "attack")
+        {
+            key = 'j';
+        }
+        else if (name == "skill")
+        {
+            key = 'q';
+        }
+        else if (name == "upgrade")
+        {
+            key = 'u';
+        }
+        else if (name == "journal")
+        {
+            key = '\t';
+        }
+        else if (name == "rain")
+        {
+            key = 'r';
+        }
+        else if (name == "postfx")
+        {
+            key = 'p';
+        }
+        else if (name.compare(0, 7, "choice_") == 0)
+        {
+            key = name.back();
+        }
+        if (key)
+        {
+            KeyInput(key, 0, 0);
+        }
+    }
+}
+
+void EndRemoteInput()
+{
+    if (!g_RemoteInputApplied)
+    {
+        return;
+    }
+    std::copy(std::begin(g_LocalKeys), std::end(g_LocalKeys), std::begin(keys));
+    g_RemoteInputApplied = false;
+    if (g_RemoteCommand.kind == "action" || std::chrono::steady_clock::now() >= g_RemoteEnd)
+    {
+        RefreshMonitoring(true);
+        g_WorldMonitor.FinishCommand(
+            g_RemoteCommand.id, true, "Input dispatched; inspect state for gameplay outcome");
+        g_RemoteActive = false;
     }
 }
 
@@ -615,6 +779,7 @@ int RunGame(int argc, char **argv)
 {
     SetConsoleOutputCP(CP_UTF8);
     const std::wstring baseDirectory = game::ExecutableDirectory();
+    g_SaveDirectory = baseDirectory;
     g_FrameProfiler.Initialize(baseDirectory);
     g_MeshCache.Initialize(baseDirectory + L"/mesh_cache",
                            [](const std::string &message)
@@ -634,6 +799,11 @@ int RunGame(int argc, char **argv)
         });
     if (!glfwInit())
     {
+        MessageBoxW(nullptr,
+                    L"그래픽 환경을 시작할 수 없습니다. 그래픽 드라이버와 OpenGL 3.3 지원 여부를 "
+                    L"확인해 주세요.",
+                    L"마지막 불빛 · 실행 안내",
+                    MB_OK | MB_ICONERROR);
         g_FrameProfiler.Shutdown();
         return 1;
     }
@@ -641,38 +811,69 @@ int RunGame(int argc, char **argv)
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     // Korean glyphs use compatibility display lists.
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_COMPAT_PROFILE);
-    g_Window = glfwCreateWindow(kWindowWidth, kWindowHeight,
-                                "마지막 불빛 도시 — 의뢰, 기억, 인연", nullptr, nullptr);
+    glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
+    g_Window = glfwCreateWindow(
+        kWindowWidth, kWindowHeight, "마지막 불빛 도시 — 의뢰, 기억, 인연", nullptr, nullptr);
     if (!g_Window)
     {
+        MessageBoxW(
+            nullptr,
+            L"게임 창을 만들 수 없습니다. OpenGL 3.3을 지원하는 그래픽 드라이버가 필요합니다.",
+            L"마지막 불빛 · 실행 안내",
+            MB_OK | MB_ICONERROR);
         glfwTerminate();
         g_FrameProfiler.Shutdown();
         return 1;
     }
     glfwMakeContextCurrent(g_Window);
-    glfwSwapInterval(0);
+    glfwSwapInterval(1);
+    glfwSetWindowSizeLimits(g_Window, 960, 540, GLFW_DONT_CARE, GLFW_DONT_CARE);
+    if (GLFWmonitor *monitor = glfwGetPrimaryMonitor())
+    {
+        int workX, workY, workWidth, workHeight, windowWidth, windowHeight;
+        glfwGetMonitorWorkarea(monitor, &workX, &workY, &workWidth, &workHeight);
+        glfwGetWindowSize(g_Window, &windowWidth, &windowHeight);
+        windowWidth = (std::min)(windowWidth, (std::max)(960, workWidth - 64));
+        windowHeight = (std::min)(windowHeight, (std::max)(540, workHeight - 96));
+        glfwSetWindowSize(g_Window, windowWidth, windowHeight);
+        glfwSetWindowPos(g_Window,
+                         workX + (workWidth - windowWidth) / 2,
+                         workY + (workHeight - windowHeight) / 2);
+    }
     glfwGetFramebufferSize(g_Window, &g_FramebufferWidth, &g_FramebufferHeight);
     glfwSetFramebufferSizeCallback(g_Window,
-        [](GLFWwindow *, int width, int height)
-        {
-            g_FramebufferWidth = width;
-            g_FramebufferHeight = height;
-        });
+                                   [](GLFWwindow *, int width, int height)
+                                   {
+                                       g_FramebufferWidth = width;
+                                       g_FramebufferHeight = height;
+                                   });
     glfwSetWindowFocusCallback(g_Window,
-        [](GLFWwindow *, int focused)
-        {
-            if (!focused)
-            {
-                for (bool &held : keys)
-                {
-                    held = false;
-                }
-            }
-        });
-    glfwSetWindowCloseCallback(g_Window, [](GLFWwindow *) { SaveWorld(); });
+                               [](GLFWwindow *, int focused)
+                               {
+                                   if (!focused)
+                                   {
+                                       for (bool &held : keys)
+                                       {
+                                           held = false;
+                                       }
+                                   }
+                               });
+    glfwSetWindowCloseCallback(g_Window,
+                               [](GLFWwindow *window)
+                               {
+                                   if (!SaveWorld())
+                                   {
+                                       glfwSetWindowShouldClose(window, GLFW_FALSE);
+                                   }
+                               });
 
     if (glewInit() != GLEW_OK || !InitializeRenderer())
     {
+        MessageBoxW(
+            nullptr,
+            L"그래픽 초기화에 실패했습니다. 그래픽 드라이버를 확인한 뒤 다시 실행해 주세요.",
+            L"마지막 불빛 · 실행 안내",
+            MB_OK | MB_ICONERROR);
         std::cerr << "프로토타입 렌더러를 초기화하지 못했습니다." << std::endl;
         ReleaseRenderer();
         glfwDestroyWindow(g_Window);
@@ -689,45 +890,69 @@ int RunGame(int argc, char **argv)
                           reinterpret_cast<const char *>(glGetString(GL_VERSION)));
     g_FrameProfiler.Event("geometry_revision=" + g_GeometryRevision);
 
-    g_FrameProfiler.Event("window_backend=GLFW-3.4 swap_interval=0");
+    g_FrameProfiler.Event("window_backend=GLFW-3.4 swap_interval=1 presentation=16:9");
     glfwSetKeyCallback(g_Window,
-        [](GLFWwindow *, int key, int, int action, int)
-        {
-            if (action == GLFW_REPEAT)
-            {
-                return;
-            }
-            unsigned char ascii = 0;
-            if (key >= GLFW_KEY_A && key <= GLFW_KEY_Z)
-            {
-                ascii = static_cast<unsigned char>('a' + key - GLFW_KEY_A);
-            }
-            else if (key >= GLFW_KEY_0 && key <= GLFW_KEY_9)
-            {
-                ascii = static_cast<unsigned char>('0' + key - GLFW_KEY_0);
-            }
-            else if (key == GLFW_KEY_SPACE) { ascii = ' '; }
-            else if (key == GLFW_KEY_TAB) { ascii = '\t'; }
-            else if (key == GLFW_KEY_ESCAPE) { ascii = 27; }
+                       [](GLFWwindow *, int key, int, int action, int)
+                       {
+                           if (action == GLFW_REPEAT)
+                           {
+                               return;
+                           }
+                           unsigned char ascii = 0;
+                           if (key >= GLFW_KEY_A && key <= GLFW_KEY_Z)
+                           {
+                               ascii = static_cast<unsigned char>('a' + key - GLFW_KEY_A);
+                           }
+                           else if (key >= GLFW_KEY_0 && key <= GLFW_KEY_9)
+                           {
+                               ascii = static_cast<unsigned char>('0' + key - GLFW_KEY_0);
+                           }
+                           else if (key == GLFW_KEY_SPACE)
+                           {
+                               ascii = ' ';
+                           }
+                           else if (key == GLFW_KEY_TAB)
+                           {
+                               ascii = '\t';
+                           }
+                           else if (key == GLFW_KEY_ESCAPE)
+                           {
+                               ascii = 27;
+                           }
 
-            if (action == GLFW_RELEASE)
-            {
-                if (ascii) { keys[ascii] = false; }
-                if (key == GLFW_KEY_UP) { keys['w'] = false; }
-                if (key == GLFW_KEY_DOWN) { keys['s'] = false; }
-                if (key == GLFW_KEY_LEFT) { keys['a'] = false; }
-                if (key == GLFW_KEY_RIGHT) { keys['d'] = false; }
-                return;
-            }
-            if (ascii)
-            {
-                KeyInput(ascii, 0, 0);
-            }
-            else
-            {
-                SpecialKeyInput(key, 0, 0);
-            }
-        });
+                           if (action == GLFW_RELEASE)
+                           {
+                               if (ascii)
+                               {
+                                   keys[ascii] = false;
+                               }
+                               if (key == GLFW_KEY_UP)
+                               {
+                                   keys['w'] = false;
+                               }
+                               if (key == GLFW_KEY_DOWN)
+                               {
+                                   keys['s'] = false;
+                               }
+                               if (key == GLFW_KEY_LEFT)
+                               {
+                                   keys['a'] = false;
+                               }
+                               if (key == GLFW_KEY_RIGHT)
+                               {
+                                   keys['d'] = false;
+                               }
+                               return;
+                           }
+                           if (ascii)
+                           {
+                               KeyInput(ascii, 0, 0);
+                           }
+                           else
+                           {
+                               SpecialKeyInput(key, 0, 0);
+                           }
+                       });
     g_PlayerX = 0;
     g_PlayerY = 0;
     LoadWorld();

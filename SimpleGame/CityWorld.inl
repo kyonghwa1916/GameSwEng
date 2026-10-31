@@ -79,6 +79,9 @@ int pendingChoice = -1, memoryView = -1;
 float health = 100, attackWait = 0, hurtWait = 0, skillWait = 0, clockTime = 18;
 bool keys[256] = {}, journal = false, rain = true, postFx = true;
 bool confirmReset = false;
+bool helpOpen = false, confirmExit = false;
+float enemyFlash[3] = {}, playerFlash = 0;
+std::chrono::steady_clock::time_point lastSavedAt;
 int tutorialStage = 0, tutorialPage = 0; // 8: finished; page -1: exploration
 const float warpX[] = {-520, 520, 0, 0}, warpY[] = {0, 0, 390, -410};
 
@@ -121,7 +124,12 @@ char notice[256] = "돌아온 것을 환영합니다. 주민 곁에서 [스페�
 void ClearQuestModal();
 int TutorialPageCount(int stage);
 bool WatchReturned();
-const char *saveName = "last_light_quests3.txt";
+std::wstring g_SaveDirectory = L".";
+
+std::wstring SavePath(const wchar_t *name = L"last_light_quests3.txt")
+{
+    return g_SaveDirectory + L"/" + name;
+}
 
 int Completed()
 {
@@ -149,15 +157,17 @@ void Reward(int amount)
     }
 }
 
-void SaveWorld()
+bool SaveWorld(bool announce = false)
 {
-    std::ofstream f("last_light_quests3.tmp");
+    const auto temporary = SavePath(L"last_light_quests3.tmp");
+    std::ofstream f(temporary.c_str());
+    f.imbue(std::locale::classic());
 
     if (!f)
     {
         sprintf_s(notice, "저장 실패: 임시 저장 파일을 열 수 없습니다.");
 
-        return;
+        return false;
     }
 
     f << "LASTLIGHT5\n"
@@ -175,21 +185,27 @@ void SaveWorld()
     f.close();
 
     if (!written || f.fail() ||
-        !MoveFileExA(
-            "last_light_quests3.tmp", saveName, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        !MoveFileExW(temporary.c_str(),
+                     SavePath().c_str(),
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
     {
         sprintf_s(notice, "저장에 실패했습니다. 기존 저장 파일은 유지됩니다.");
 
-        return;
+        return false;
     }
 
-    sprintf_s(notice, "진행 상황을 저장했습니다.");
+    lastSavedAt = std::chrono::steady_clock::now();
+    if (announce)
+    {
+        sprintf_s(notice, "진행 상황을 저장했습니다.");
+    }
+    return true;
 }
 
 void ResetWorld()
 {
-    if (GetFileAttributesA(saveName) != INVALID_FILE_ATTRIBUTES &&
-        !CopyFileA(saveName, "last_light_quests3.backup.txt", FALSE))
+    if (GetFileAttributesW(SavePath().c_str()) != INVALID_FILE_ATTRIBUTES &&
+        !CopyFileW(SavePath().c_str(), SavePath(L"last_light_quests3.backup.txt").c_str(), FALSE))
     {
         confirmReset = false;
         sprintf_s(notice, "기존 저장 백업에 실패하여 초기화를 취소했습니다.");
@@ -213,7 +229,7 @@ void ResetWorld()
     clockTime = 18;
     attackWait = hurtWait = skillWait = 0;
     pendingChoice = memoryView = -1;
-    journal = confirmReset = false;
+    journal = confirmReset = helpOpen = confirmExit = false;
 
     for (bool &key : keys)
     {
@@ -231,9 +247,10 @@ void ResetWorld()
     SaveWorld();
 }
 
-void LoadWorld()
+bool LoadWorld()
 {
-    std::ifstream f(saveName);
+    std::ifstream f(SavePath().c_str());
+    f.imbue(std::locale::classic());
     std::string tag;
     int m, l, xp, c, w, e, t;
     float x, y;
@@ -244,7 +261,7 @@ void LoadWorld()
     {
         sprintf_s(notice, "저장된 기록이 없습니다. 서우의 편지에서 이야기를 시작합니다.");
 
-        return;
+        return false;
     }
 
     for (auto &p : next)
@@ -254,14 +271,14 @@ void LoadWorld()
         {
             sprintf_s(notice, "저장 데이터가 올바르지 않습니다.");
 
-            return;
+            return false;
         }
 
         if (tag == "LASTLIGHT5" && (!(f >> p.action) || p.action < 0 || p.action > 1))
         {
             sprintf_s(notice, "저장된 상호작용 상태가 올바르지 않습니다.");
 
-            return;
+            return false;
         }
     }
 
@@ -275,20 +292,19 @@ void LoadWorld()
         {
             sprintf_s(notice, "저장된 의뢰 단계가 올바르지 않습니다.");
 
-            return;
+            return false;
         }
     }
 
-    if (m < 0 || m > 4 || l < 1 || l > 10000 || xp < 0 || c < 0 || w < 0 || w > 3 || e < 0 ||
-        e > 2 || t < 0 || t > 6 || !std::isfinite(x) || !std::isfinite(y) || std::fabs(x) > 570 ||
-        std::fabs(y) > 430)
+    if (m < 0 || m > 4 || l < 1 || l > 10000 || xp < 0 || xp >= l * 60 || c < 0 || w < 0 || w > 3 ||
+        e < 0 || e > 2 || t < 0 || t > 6 || !std::isfinite(x) || !std::isfinite(y) ||
+        std::fabs(x) > 570 || std::fabs(y) > 430)
     {
         sprintf_s(notice, "저장된 값이 올바르지 않습니다.");
 
-        return;
+        return false;
     }
 
-    ClearQuestModal();
     int ts = 8, tp = -1;
     const int pages[] = {5, 4, 4, 4, 4, 5, 0, 7, 0};
 
@@ -297,7 +313,7 @@ void LoadWorld()
     {
         sprintf_s(notice, "튜토리얼 저장 데이터가 올바르지 않습니다.");
 
-        return;
+        return false;
     }
 
     // Old dialogue page numbers changed after separating speakers. Resume the scene safely.
@@ -305,6 +321,11 @@ void LoadWorld()
     {
         tp = ts == 0 ? 0 : -1;
     }
+
+    // Parsing must finish before changing a single live game or modal field.
+    ClearQuestModal();
+    journal = confirmReset = helpOpen = confirmExit = false;
+    attackWait = hurtWait = skillWait = 0;
 
     tutorialStage = ts;
     tutorialPage = tp;
@@ -342,6 +363,7 @@ void LoadWorld()
         "저장 기록을 불러왔습니다. 사건 집계와 마을 관측을 새로 시작합니다.");
     ResetMonitorObservations();
     sprintf_s(notice, "불러왔습니다. 당신의 선택은 그대로 남아 있습니다.");
+    return true;
 }
 
 void Travel(int next)
@@ -377,6 +399,68 @@ bool NearActor(const std::string &name, game::Vector2 fallback, float range = 65
 #include "QuestFlow.inl"
 #include "Tutorial.inl"
 
+struct NavigationGoal
+{
+    int map = 0;
+    game::Vector2 position;
+    const char *label = "";
+};
+
+bool CurrentNavigation(NavigationGoal &goal)
+{
+    if (tutorialStage < 8)
+    {
+        if (tutorialPage >= 0)
+        {
+            return false;
+        }
+        goal.map = tutorialStage == 7 ? 1 : 0;
+        goal.position = TutorialPosition();
+        goal.label = tutorialGoals[tutorialStage];
+    }
+    else
+    {
+        if (progress[tracked].stage == 3)
+        {
+            return false;
+        }
+        const auto *step = CurrentStep(tracked);
+        const int npc = step ? step->npc : tracked;
+        goal.map = step ? step->map : residents[tracked].map;
+        goal.position =
+            npc >= 0 ? ActorPosition(residents[npc].name, {residents[npc].x, residents[npc].y})
+                     : ActorPosition("quest-object-" + std::to_string(tracked), {step->x, step->y});
+        goal.label = GoalText(tracked);
+    }
+    if (goal.map != district)
+    {
+        int station = 0;
+        if (district == 0)
+        {
+            const int stations[] = {0, 0, 3, 2, 1};
+            station = stations[goal.map];
+        }
+        else
+        {
+            float best = 100000;
+            for (int i = 0; i < 4; ++i)
+            {
+                const float distance = std::hypot(g_PlayerX - warpX[i], g_PlayerY - warpY[i]);
+                if (distance < best)
+                {
+                    best = distance;
+                    station = i;
+                }
+            }
+        }
+        goal.position =
+            ActorPosition("warp-" + std::to_string(station), {warpX[station], warpY[station]});
+        goal.label =
+            district == 0 ? "목적 지역으로 가는 파란 발판" : "시계광장으로 돌아가는 파란 발판";
+    }
+    return true;
+}
+
 void AttackWorld(bool skill)
 {
     if (!g_PlayerActor.IsActive() || attackWait > 0 || (skill && (level < 2 || skillWait > 0)))
@@ -397,6 +481,7 @@ void AttackWorld(bool skill)
             NearActor("enemy-" + std::to_string(i), {enemyX[i], enemyY}, skill ? 200.0f : 105.0f))
         {
             enemyHp[i] -= (skill ? 40 : 22) + weapon * 12 + level * 2;
+            enemyFlash[i] = .16f;
 
             if (enemyHp[i] <= 0)
             {
@@ -419,6 +504,11 @@ void TickWorld(float dt)
     attackWait -= dt;
     skillWait -= dt;
     hurtWait -= dt;
+    playerFlash = (std::max)(0.f, playerFlash - dt);
+    for (float &flash : enemyFlash)
+    {
+        flash = (std::max)(0.f, flash - dt);
+    }
     clockTime += dt * .015f;
 
     if (clockTime >= 24)
@@ -427,8 +517,8 @@ void TickWorld(float dt)
     }
 
     if (!g_PlayerActor.IsActive() || (tutorialStage < 8 && tutorialPage >= 0) || QuestModal() ||
-        confirmReset || memoryView >= 0 || pendingChoice >= 0 || journal ||
-        (Completed() == 7 && ending == 0))
+        confirmReset || confirmExit || helpOpen || memoryView >= 0 || pendingChoice >= 0 ||
+        journal || (Completed() == 7 && ending == 0))
     {
         return;
     }
@@ -439,16 +529,18 @@ void TickWorld(float dt)
 
     if (len > 0)
     {
-        g_PlayerX += dx / len * 210 * dt;
-        g_PlayerY += dy / len * 210 * dt;
-    }
-
-    g_PlayerX = (std::max)(-570.f, (std::min)(570.f, g_PlayerX));
-    g_PlayerY = (std::max)(-430.f, (std::min)(430.f, g_PlayerY));
-    // Collision follows the building actor, including its parent transform.
-    if (const game::Actor *building = g_Scene.BlockingAt({g_PlayerX, g_PlayerY}))
-    {
-        g_PlayerY = building->WorldPosition().y + building->boundsMin.y;
+        const float nextX = (std::max)(-570.f, (std::min)(570.f, g_PlayerX + dx / len * 210 * dt));
+        const float nextY = (std::max)(-430.f, (std::min)(430.f, g_PlayerY + dy / len * 210 * dt));
+        // Resolve each axis from the previous position. Entering a building from
+        // its north/side must not teleport the player to the south edge.
+        if (!g_Scene.BlockingAt({nextX, g_PlayerY}))
+        {
+            g_PlayerX = nextX;
+        }
+        if (!g_Scene.BlockingAt({g_PlayerX, nextY}))
+        {
+            g_PlayerY = nextY;
+        }
     }
 
     if (tutorialStage < 8)
@@ -482,6 +574,7 @@ void TickWorld(float dt)
         else if (hurtWait <= 0 && NearActor("enemy-" + std::to_string(i), {enemyX[i], enemyY}, 45))
         {
             health -= 12;
+            playerFlash = .22f;
             hurtWait = .8f;
         }
     }

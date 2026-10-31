@@ -95,7 +95,7 @@ bool DrawQuestOverlay()
                       : progress[q].stage == 2 ? "완료 보고"
                       : progress[q].stage == 3 ? "후일담"
                                                : GoalText(q));
-            UiText(180, 260 + i * 45.f, row, paper);
+            UiText(180, 260 + i * 45.f, row, paper, 900);
         }
     }
     else if (acceptedQuest >= 0)
@@ -104,21 +104,20 @@ bool DrawQuestOverlay()
         UiText(180, 167, "새 의뢰를 받았습니다", gold);
         UiText(180, 210, questTitles[q]);
         QuestIcon(g_PlayerX - 400, g_PlayerY + 40, q);
-        UiText(300, 285, ItemText(q), guideColor);
-        UiText(180, 365, GoalText(q), guideColor);
+        UiParagraph(300, 285, 750, ItemText(q), guideColor, 2);
+        UiParagraph(180, 365, 900, GoalText(q), guideColor, 2);
         UiText(180, 440, districtNames[quests[q][0].map], guideColor);
-        UiText(180,
-               500,
-               "[스페이스] 시작하기 · 미발견 물건은 현장에서 직접 찾아야 합니다.",
-               guideColor);
+        UiParagraph(180, 500, 900,
+                    "[스페이스] 시작하기 · 미발견 물건은 현장에서 직접 찾아야 합니다.",
+                    guideColor, 2);
     }
     else if (readQuest >= 0)
     {
         const auto *s = &readSnapshot;
         UiText(180, 167, s->npc >= 0 ? residents[s->npc].name : "조사 결과", gold);
-        UiText(180, 224, s->goal, guideColor);
-        UiText(180, 300, s->reply, s->npc >= 0 ? dialogueColor : guideColor);
-        UiText(180, 420, ItemText(readQuest), guideColor);
+        UiParagraph(180, 224, 900, s->goal, guideColor, 2);
+        UiParagraph(180, 300, 900, s->reply, s->npc >= 0 ? dialogueColor : guideColor, 3);
+        UiParagraph(180, 420, 900, ItemText(readQuest), guideColor, 2);
         UiText(180, 495, "[스페이스] 계속 진행", guideColor);
     }
     else if (repairing)

@@ -214,6 +214,23 @@ struct WorldMonitor::Impl
     std::uint64_t stateBytes = 0, eventBytes = 0;
     std::string html, css, javascript;
 
+    struct CommandEntry
+    {
+        MonitorCommand command;
+        Clock::time_point accepted;
+        std::string status = "queued", message;
+    };
+
+    std::deque<CommandEntry> commands;
+    unsigned long long commandSequence = 0;
+
+    std::string CommandJson(const CommandEntry &entry) const
+    {
+        return "{\"sessionId\":" + Quote(session) + ",\"id\":" + std::to_string(entry.command.id) +
+               ",\"status\":" + Quote(entry.status) + ",\"message\":" + Quote(entry.message) +
+               ",\"snapshotSequence\":" + std::to_string(sequence) + "}";
+    }
+
     double Elapsed() const
     {
         return std::chrono::duration<double>(Clock::now() - start).count();
@@ -322,7 +339,122 @@ struct WorldMonitor::Impl
             Reply(client, "403 Forbidden", "text/plain; charset=utf-8", "로컬 요청만 지원합니다.");
             return;
         }
-        if (method != "GET" || (version != "HTTP/1.1" && version != "HTTP/1.0"))
+        if (version != "HTTP/1.1" && version != "HTTP/1.0")
+        {
+            Reply(client, "400 Bad Request", "text/plain", "Invalid HTTP version");
+            return;
+        }
+        // Commands are available only to local non-browser clients. No CORS preflight
+        // or Origin (including file:// null) is accepted on the command endpoints.
+        if (path == "/api/commands" && method == "POST")
+        {
+            if (!origin.empty() || Header(request, "x-game-control") != "1" ||
+                Header(request, "content-type") != "text/plain" ||
+                !Header(request, "transfer-encoding").empty())
+            {
+                Reply(client, "403 Forbidden", "text/plain", "Local control client required");
+                return;
+            }
+            const std::string lengthText = Header(request, "content-length");
+            if (lengthText.empty() || lengthText.size() > 3 ||
+                lengthText.find_first_not_of("0123456789") != std::string::npos)
+            {
+                Reply(client, "400 Bad Request", "text/plain", "Invalid Content-Length");
+                return;
+            }
+            const auto length = static_cast<std::size_t>(std::stoul(lengthText));
+            const auto bodyStart = request.find("\r\n\r\n") + 4;
+            if (!length || length > 128)
+            {
+                Reply(client, "413 Payload Too Large", "text/plain", "Command limit: 128 bytes");
+                return;
+            }
+            while (request.size() < bodyStart + length && running && Clock::now() < deadline)
+            {
+                const int count =
+                    recv(client, buffer, static_cast<int>(bodyStart + length - request.size()), 0);
+                if (count <= 0)
+                {
+                    break;
+                }
+                request.append(buffer, count);
+            }
+            if (request.size() != bodyStart + length)
+            {
+                Reply(client, "400 Bad Request", "text/plain", "Incomplete command body");
+                return;
+            }
+            MonitorCommand command;
+            std::istringstream body(request.substr(bodyStart, length));
+            body.imbue(std::locale::classic());
+            bool valid = static_cast<bool>(body >> command.kind >> command.name);
+            if (command.kind == "move")
+            {
+                valid = valid && static_cast<bool>(body >> command.durationMs) &&
+                        command.durationMs >= 1 && command.durationMs <= 2000 &&
+                        (command.name == "up" || command.name == "down" || command.name == "left" ||
+                         command.name == "right");
+            }
+            else if (command.kind == "action")
+            {
+                const std::string allowed = " interact attack skill upgrade journal rain postfx "
+                                            "choice_1 choice_2 choice_3 choice_4 choice_5 "
+                                            "choice_6 choice_7 cancel ";
+                valid = valid && allowed.find(" " + command.name + " ") != std::string::npos;
+            }
+            else
+            {
+                valid = false;
+            }
+            std::string extra;
+            if (!valid || (body >> extra))
+            {
+                Reply(client, "400 Bad Request", "text/plain", "Invalid command or arguments");
+                return;
+            }
+            std::string receipt;
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                std::size_t pending = 0;
+                for (const auto &entry : commands)
+                {
+                    if (entry.status == "queued" || entry.status == "running")
+                    {
+                        ++pending;
+                    }
+                }
+                if (pending >= 32)
+                {
+                    Reply(client, "429 Too Many Requests", "text/plain", "Command queue full");
+                    return;
+                }
+                command.id = ++commandSequence;
+                CommandEntry entry;
+                entry.command = command;
+                entry.accepted = Clock::now();
+                commands.push_back(entry);
+                // Keep all pending requests and the most recent terminal receipts.
+                while (commands.size() > 160)
+                {
+                    auto old =
+                        std::find_if(commands.begin(),
+                                     commands.end(),
+                                     [](const CommandEntry &item)
+                                     {
+                                         return item.status != "queued" && item.status != "running";
+                                     });
+                    if (old == commands.end())
+                    {
+                        break;
+                    }
+                    commands.erase(old);
+                }
+                receipt = CommandJson(commands.back());
+            }
+            Reply(client, "202 Accepted", "application/json; charset=utf-8", receipt);
+            return;
+        }
+        if (method != "GET")
         {
             Reply(client,
                   "405 Method Not Allowed",
@@ -332,7 +464,34 @@ struct WorldMonitor::Impl
         }
 
         path = path.substr(0, path.find('?'));
-        if (path == "/api/state")
+        if (path.compare(0, 14, "/api/commands/") == 0)
+        {
+            const std::string idText = path.substr(14);
+            std::string receipt;
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                for (auto &entry : commands)
+                {
+                    if (std::to_string(entry.command.id) != idText)
+                    {
+                        continue;
+                    }
+                    if ((entry.status == "queued" || entry.status == "running") &&
+                        Clock::now() - entry.accepted > std::chrono::seconds(5))
+                    {
+                        entry.status = "expired";
+                        entry.message = "Game loop did not finish within 5 seconds";
+                    }
+                    receipt = CommandJson(entry);
+                    break;
+                }
+            }
+            Reply(client,
+                  receipt.empty() ? "404 Not Found" : "200 OK",
+                  "application/json; charset=utf-8",
+                  receipt.empty() ? "{}" : receipt);
+        }
+        else if (path == "/api/state")
         {
             std::string copy;
             {
@@ -403,6 +562,43 @@ WorldMonitor::~WorldMonitor()
 double WorldMonitor::ElapsedSeconds() const
 {
     return impl_->Elapsed();
+}
+
+bool WorldMonitor::TakeCommand(MonitorCommand &command)
+{
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    for (auto &entry : impl_->commands)
+    {
+        if (entry.status != "queued")
+        {
+            continue;
+        }
+        if (Clock::now() - entry.accepted > std::chrono::seconds(5))
+        {
+            entry.status = "expired";
+            entry.message = "Game loop did not consume command within 5 seconds";
+            continue;
+        }
+        entry.status = "running";
+        command = entry.command;
+        command.expiresAt = entry.accepted + std::chrono::seconds(5);
+        return true;
+    }
+    return false;
+}
+
+void WorldMonitor::FinishCommand(unsigned long long id, bool success, const std::string &message)
+{
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    for (auto &entry : impl_->commands)
+    {
+        if (entry.command.id == id && entry.status == "running")
+        {
+            entry.status = success ? "completed" : "rejected";
+            entry.message = message;
+            break;
+        }
+    }
 }
 
 bool WorldMonitor::Start(const std::wstring &baseDirectory, unsigned short port)
@@ -663,9 +859,34 @@ void WorldMonitor::Publish(const MonitorSnapshot &snapshot)
     }
     out << murders << ",\"rumorCount\":" << rumors << "}"
         << ",\"player\":{\"level\":" << snapshot.playerLevel
+        << ",\"experience\":" << snapshot.playerExperience << ",\"coins\":" << snapshot.playerCoins
+        << ",\"weapon\":" << snapshot.playerWeapon
+        << ",\"completedQuests\":" << snapshot.completedQuests << ",\"ending\":" << snapshot.ending
         << ",\"health\":" << JsonNumber(snapshot.playerHealth)
         << ",\"x\":" << JsonNumber(snapshot.playerX) << ",\"y\":" << JsonNumber(snapshot.playerY)
-        << ",\"gameHour\":" << JsonNumber(snapshot.gameHour) << "},\"npcs\":[";
+        << ",\"gameHour\":" << JsonNumber(snapshot.gameHour)
+        << "},\"ui\":{\"tutorialStage\":" << snapshot.tutorialStage
+        << ",\"tutorialPage\":" << snapshot.tutorialPage
+        << ",\"journalOpen\":" << snapshot.journalOpen << ",\"modalOpen\":" << snapshot.modalOpen
+        << ",\"resetPending\":" << snapshot.resetPending << ",\"helpOpen\":" << snapshot.helpOpen
+        << ",\"exitPending\":" << snapshot.exitPending
+        << ",\"navigation\":{\"active\":" << snapshot.hasNavigation
+        << ",\"destinationTownId\":" << snapshot.destinationTown
+        << ",\"targetX\":" << JsonNumber(snapshot.targetX)
+        << ",\"targetY\":" << JsonNumber(snapshot.targetY)
+        << ",\"label\":" << Quote(snapshot.navigationLabel) << "}"
+        << ",\"notice\":" << Quote(snapshot.notice) << ",\"speaker\":" << Quote(snapshot.speaker)
+        << ",\"dialogue\":" << Quote(snapshot.dialogue)
+        << ",\"objective\":" << Quote(snapshot.objective) << ",\"options\":[";
+    for (std::size_t i = 0; i < snapshot.options.size(); ++i)
+    {
+        if (i)
+        {
+            out << ',';
+        }
+        out << Quote(snapshot.options[i]);
+    }
+    out << "]},\"npcs\":[";
     bool separator = false;
     for (const auto &npc : snapshot.npcs)
     {
@@ -676,11 +897,12 @@ void WorldMonitor::Publish(const MonitorSnapshot &snapshot)
         separator = true;
         out << "{\"id\":" << Quote(npc.id) << ",\"name\":" << Quote(npc.name)
             << ",\"townId\":" << npc.townId << ",\"status\":" << Quote(npc.status)
-            << ",\"questStage\":" << npc.questStage << ",\"questDone\":" << npc.questDone
-            << ",\"questTotal\":" << npc.questTotal << ",\"choice\":" << npc.choice
-            << ",\"x\":" << JsonNumber(npc.x) << ",\"y\":" << JsonNumber(npc.y)
-            << ",\"actorPresent\":" << npc.actorPresent << ",\"enabled\":" << npc.enabled
-            << ",\"visible\":" << npc.visible << ",\"health\":";
+            << ",\"questTitle\":" << Quote(npc.questTitle)
+            << ",\"questGoal\":" << Quote(npc.questGoal) << ",\"questStage\":" << npc.questStage
+            << ",\"questDone\":" << npc.questDone << ",\"questTotal\":" << npc.questTotal
+            << ",\"choice\":" << npc.choice << ",\"x\":" << JsonNumber(npc.x)
+            << ",\"y\":" << JsonNumber(npc.y) << ",\"actorPresent\":" << npc.actorPresent
+            << ",\"enabled\":" << npc.enabled << ",\"visible\":" << npc.visible << ",\"health\":";
         if (npc.health < 0)
         {
             out << "null";
@@ -811,7 +1033,8 @@ void WorldMonitor::Publish(const MonitorSnapshot &snapshot)
         << "},\"retention\":{\"eventLimit\":500,\"droppedEvents\":" << data.droppedEvents
         << ",\"lastEventId\":" << data.eventSequence
         << "},\"capabilities\":{\"npcCombat\":false,\"offscreenMonsterSimulation\":false,"
-           "\"eventIngestion\":\"game-thread\",\"transport\":\"http-json-polling\"}}";
+           "\"eventIngestion\":\"game-thread\",\"transport\":\"http-json-polling\","
+           "\"control\":\"queued-input-v1\"}}";
     data.state = out.str();
 
     const auto now = Clock::now();

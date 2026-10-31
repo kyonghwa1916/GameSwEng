@@ -4,58 +4,68 @@ void DrawTutorial()
     {
         return;
     }
-
-    // Replace the optional-quest tracker while teaching the chapter-one controls.
-    Panel(1060, 118, 408, 212);
-    UiText(874, 38, "1장 · 너무 늦게 돌아온 사람", gold);
-    UiText(874, 78, tutorialGoals[tutorialStage], paper);
-    UiText(874, 115, tutorialStage == 7 ? "목적지: 월영거리" : "목적지: 시계광장", muted);
-    UiText(874,
-           153,
-           WatchReturned()          ? "회중시계 · 반환 완료"
-           : progress[0].items >= 2 ? "회중시계 · 소지"
-           : tutorialStage >= 3     ? "회중시계 · 미발견"
-                                    : "서우의 편지 · 소지",
-           guideColor);
-    UiText(874, 195, "이동: 방향키  /  대화: 스페이스", gold);
-
     if (tutorialPage < 0)
     {
-        float x = TutorialX(), y = TutorialY();
-        UiText((x - g_PlayerX) + 610, 340 - (y - g_PlayerY), "▼ 목표", gold);
-        Panel(640, 535, 480, 42);
-        UiText(423, 541, "대상 곁에서 [스페이스] 상호작용", gold);
-
+        Panel(1060, 132, 408, 240);
+        UiText(874, 38, "1장  /  마지막 불빛", gold);
+        UiParagraph(874, 77, 366, tutorialGoals[tutorialStage], paper, 2);
+        UiText(874, 141, tutorialStage == 7 ? "목적지  월영거리" : "목적지  시계광장", guideColor);
+        UiText(874,
+               175,
+               WatchReturned()          ? "회중시계 · 반환 완료"
+               : progress[0].items >= 2 ? "회중시계 · 소지"
+               : tutorialStage >= 3     ? "회중시계 · 미발견"
+                                        : "서우의 편지 · 소지",
+               paper);
+        char step[64];
+        sprintf_s(step, "이야기 %d / 8     [F1] 플레이 안내", tutorialStage + 1);
+        UiText(874, 235, step, muted);
+        for (int i = 0; i < 8; ++i)
+        {
+            UiBox(894 + i * 45.f, 207, 35, 4, i <= tutorialStage ? gold : Color{.16f, .23f, .28f});
+        }
+        const bool close = Near(TutorialX(), TutorialY(), tutorialStage == 4 ? 38.f : 65.f);
+        Panel(640, 526, 500, 44);
+        UiText(408,
+               533,
+               close ? "[스페이스] 이야기 이어가기" : "금빛 표식을 따라 목표에 다가가세요",
+               close ? gold : guideColor,
+               464);
         return;
     }
-
     const auto &scene = tutorialScenes[tutorialStage];
-
-    if (tutorialPage >= (int)scene.size())
+    if (tutorialPage >= static_cast<int>(scene.size()))
     {
         return;
     }
-
     const auto &line = scene[tutorialPage];
-    UiBox(640, 44, 1280, 88, ink);
-    UiBox(640, 682, 1280, 76, ink);
-    Panel(640, 438, 1176, 348);
-    UiText(82, 305, "마지막 불빛 · 1장", muted);
-    UiText(82, 350, line.speaker, gold);
-    Color body = line.tone == StoryTone::Guide       ? guideColor
-                 : line.tone == StoryTone::Narration ? narrationColor
-                                                     : dialogueColor;
-    UiText(82, 406, line.first, body);
-    UiText(82, 452, line.second, body);
+    const Color body = line.tone == StoryTone::Guide       ? guideColor
+                       : line.tone == StoryTone::Narration ? narrationColor
+                                                           : dialogueColor;
+    UiBox(640, 54, 1280, 108, ink);
+    UiBox(640, 680, 1280, 80, ink);
+    UiText(54, 49, "마지막 불빛", gold);
+    UiText(54, 81, "1장  ·  너무 늦게 돌아온 사람", muted);
+    UiText(1030, 49, "F1  플레이 안내", muted, 200);
+    Panel(640, 437, 1176, 350);
     UiText(82,
-           523,
-           line.tone == StoryTone::Guide       ? "진행 안내"
-           : line.tone == StoryTone::Memory    ? "회상"
-           : line.tone == StoryTone::Narration ? "장면 설명"
+           305,
+           line.tone == StoryTone::Guide       ? "다음 여정"
+           : line.tone == StoryTone::Memory    ? "기억 조각"
+           : line.tone == StoryTone::Narration ? "도시의 이야기"
                                                : "대화",
-           line.tone == StoryTone::Guide ? guideColor : muted);
+           muted);
+    UiText(82, 350, line.speaker, gold, 1080);
+    UiParagraph(82, 398, 1096, line.first, body, 2, 28);
+    UiParagraph(82, 472, 1096, line.second, body, 2, 28);
     char count[64];
-    sprintf_s(count, "%d / %d", tutorialPage + 1, (int)scene.size());
-    UiText(82, 572, count, muted);
-    UiText(910, 572, "[스페이스] 다음 이야기", guideColor);
+    sprintf_s(count, "%02d / %02d", tutorialPage + 1, static_cast<int>(scene.size()));
+    UiText(82, 581, count, muted);
+    UiText(884, 581, "스페이스  다음 이야기  →", guideColor, 300);
+    for (int i = 0; i < static_cast<int>(scene.size()); ++i)
+    {
+        UiBox(246 + i * 25.f, 576, 16, 3, i <= tutorialPage ? gold : Color{.18f, .25f, .29f});
+    }
+    UiText(54, 686, "주민들의 기억을 따라, 늦게 도착한 편지의 행방을 찾습니다.", muted);
+    UiText(1048, 686, "ESC  종료 메뉴", muted, 180);
 }
