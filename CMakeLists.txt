@@ -15,7 +15,7 @@ add_executable(SimpleGame
     SimpleGame/PrototypeMain.cpp SimpleGame/GameApplication.cpp
     SimpleGame/Actor.cpp SimpleGame/SceneGraph.cpp SimpleGame/FunctionalActor.cpp
     SimpleGame/BatchRenderer.cpp SimpleGame/MeshCache.cpp SimpleGame/FrameProfiler.cpp
-    SimpleGame/WorldMonitor.cpp SimpleGame/stdafx.cpp SimpleGame/MonitoringResources.rc)
+    SimpleGame/WorldMonitor.cpp SimpleGame/LifeSimulation.cpp SimpleGame/stdafx.cpp SimpleGame/MonitoringResources.rc)
 target_compile_features(SimpleGame PRIVATE cxx_std_14)
 target_compile_definitions(SimpleGame PRIVATE GLEW_STATIC UNICODE _UNICODE)
 target_compile_options(SimpleGame PRIVATE /utf-8)
@@ -35,11 +35,16 @@ if(BUILD_TESTING)
     add_executable(GameLogicTests tests/GameLogicTests.cpp
         SimpleGame/Actor.cpp SimpleGame/SceneGraph.cpp SimpleGame/FunctionalActor.cpp
         SimpleGame/BatchRenderer.cpp SimpleGame/MeshCache.cpp SimpleGame/FrameProfiler.cpp
-        SimpleGame/WorldMonitor.cpp SimpleGame/stdafx.cpp SimpleGame/MonitoringResources.rc)
+        SimpleGame/WorldMonitor.cpp SimpleGame/LifeSimulation.cpp SimpleGame/stdafx.cpp SimpleGame/MonitoringResources.rc)
     target_compile_features(GameLogicTests PRIVATE cxx_std_14)
     target_compile_definitions(GameLogicTests PRIVATE GLEW_STATIC UNICODE _UNICODE)
     target_compile_options(GameLogicTests PRIVATE /utf-8)
     target_include_directories(GameLogicTests PRIVATE SimpleGame)
     target_link_libraries(GameLogicTests PRIVATE glfw "${GLEW_LIBRARY}" opengl32 gdi32 user32 ws2_32 shell32)
     add_test(NAME GameLogic COMMAND GameLogicTests)
+    add_executable(LifeSimulationTests tests/LifeSimulationTests.cpp SimpleGame/LifeSimulation.cpp)
+    target_compile_features(LifeSimulationTests PRIVATE cxx_std_14)
+    target_compile_options(LifeSimulationTests PRIVATE /utf-8)
+    target_include_directories(LifeSimulationTests PRIVATE SimpleGame)
+    add_test(NAME LifeSimulation COMMAND LifeSimulationTests)
 endif()

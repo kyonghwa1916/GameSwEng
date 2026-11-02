@@ -165,6 +165,7 @@
     <ClInclude Include="RenderMetrics.h" />
     <ClInclude Include="RuntimePaths.h" />
     <ClInclude Include="WorldMonitor.h" />
+    <ClInclude Include="LifeSimulation.h" />
     <ClInclude Include="WorldMonitoring.inl" />
     <ClInclude Include="PrototypeScene.inl" />
     <ClInclude Include="Renderer.h" />
@@ -180,6 +181,7 @@
     <ClCompile Include="BatchRenderer.cpp" />
     <ClCompile Include="MeshCache.cpp" />
     <ClCompile Include="WorldMonitor.cpp" />
+    <ClCompile Include="LifeSimulation.cpp" />
     <ClCompile Include="PrototypeMain.cpp" />
     <ClCompile Include="stdafx.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
