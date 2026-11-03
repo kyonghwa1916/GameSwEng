@@ -7,15 +7,15 @@ void DrawTutorial()
     if (tutorialPage < 0)
     {
         Panel(1060, 132, 408, 240);
-        UiText(874, 38, "1장  /  마지막 불빛", gold);
+        UiText(874, 38, "1장  /  한 달의 이웃", gold);
         UiParagraph(874, 77, 366, tutorialGoals[tutorialStage], paper, 2);
-        UiText(874, 141, tutorialStage == 7 ? "목적지  월영거리" : "목적지  시계광장", guideColor);
+        UiText(874, 141, tutorialStage == 7 ? "목적지  생활거리" : "목적지  마을마당", guideColor);
         UiText(874,
                175,
-               WatchReturned()          ? "회중시계 · 반환 완료"
-               : progress[0].items >= 2 ? "회중시계 · 소지"
-               : tutorialStage >= 3     ? "회중시계 · 미발견"
-                                        : "서우의 편지 · 소지",
+               WatchReturned()          ? "공동밭 일지 · 반환 완료"
+               : progress[0].items >= 2 ? "공동밭 일지 · 소지"
+               : tutorialStage >= 3     ? "공동밭 일지 · 미발견"
+                                        : "체험살이 안내장 · 소지",
                paper);
         char step[64];
         sprintf_s(step, "이야기 %d / 8     [F1] 플레이 안내", tutorialStage + 1);
@@ -44,15 +44,15 @@ void DrawTutorial()
                                                            : dialogueColor;
     UiBox(640, 54, 1280, 108, ink);
     UiBox(640, 680, 1280, 80, ink);
-    UiText(54, 49, "마지막 불빛", gold);
-    UiText(54, 81, "1장  ·  너무 늦게 돌아온 사람", muted);
+    UiText(54, 49, "한 달의 이웃", gold);
+    UiText(54, 81, "1장  ·  출근 대신 첫 인사를", muted);
     UiText(1030, 49, "F1  플레이 안내", muted, 200);
     Panel(640, 437, 1176, 350);
     UiText(82,
            305,
            line.tone == StoryTone::Guide       ? "다음 여정"
            : line.tone == StoryTone::Memory    ? "기억 조각"
-           : line.tone == StoryTone::Narration ? "도시의 이야기"
+           : line.tone == StoryTone::Narration ? "마을의 하루"
                                                : "대화",
            muted);
     UiText(82, 350, line.speaker, gold, 1080);
@@ -66,6 +66,9 @@ void DrawTutorial()
     {
         UiBox(246 + i * 25.f, 576, 16, 3, i <= tutorialPage ? gold : Color{.18f, .25f, .29f});
     }
-    UiText(54, 686, "주민들의 기억을 따라, 늦게 도착한 편지의 행방을 찾습니다.", muted);
+    UiText(54,
+           686,
+           "30일의 생활과 이웃의 관계를 기록합니다. 떠난 사람의 이야기도 마을에 남습니다.",
+           muted);
     UiText(1048, 686, "ESC  종료 메뉴", muted, 180);
 }

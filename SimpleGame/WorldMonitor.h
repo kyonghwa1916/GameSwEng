@@ -19,12 +19,20 @@ enum class WorldEventType
     Choice,
     Travel,
     PlayerRescued,
+    Relationship,
+    LifeDay,
+    NaturalDeath,
+    Succession,
+    StayResult,
+    CharacterTransition,
     System
 };
 
 struct MonitorNpc
 {
     std::string id, name, status, questTitle, questGoal;
+    std::string personId;
+    int age = 0, generation = 0, affinity = 0, trust = 0, familiarity = 0, relationship = 0;
     int townId = 0, questStage = 0, questDone = 0, questTotal = 0, choice = 0;
     float x = 0, y = 0;
     float health = -1;
@@ -57,6 +65,8 @@ struct MonitorSnapshot
     int tutorialStage = 0, tutorialPage = 0;
     bool journalOpen = false, modalOpen = false, resetPending = false;
     bool helpOpen = false, exitPending = false, hasNavigation = false;
+    int timeScale = 1;
+    std::string lifeJson = "{}";
     int destinationTown = 0;
     float targetX = 0, targetY = 0;
     std::string navigationLabel;

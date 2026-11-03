@@ -225,32 +225,37 @@ int ItemCount(int bits)
     return (bits & 1) + ((bits >> 1) & 1) + ((bits >> 2) & 1);
 }
 
+#include "LifeUi.inl"
 #include "QuestUi.inl"
 #include "TutorialUi.inl"
 
 void DrawVitals()
 {
-    char line[512];
+    char line[256];
     Panel(182, 64, 332, 104);
-    UiText(32, 37, "마지막 불빛", gold);
-    sprintf_s(line, "레벨 %d", level);
-    UiText(256, 37, line);
-    UiText(32, 65, "체력");
-    Meter(82, 60, 175, health / 100, {.80f, .23f, .30f});
-    sprintf_s(line, "%.0f", health);
+    UiText(32, 37, "한 달의 이웃", gold);
+    sprintf_s(line, "%d세", g_Life.Age());
+    UiText(266, 37, line, muted);
+    UiText(32, 65, "적응");
+    Meter(82, 60, 175, g_Life.adaptation / 100.f, {.30f, .66f, .55f});
+    sprintf_s(line, "%d", g_Life.adaptation);
     UiText(270, 65, line);
-    UiText(32, 91, "경험");
-    Meter(82, 86, 175, (float)experience / (level * 60), {.26f, .61f, .65f});
-    sprintf_s(line, "%d/%d", experience, level * 60);
-    UiText(263, 91, line, muted);
+    UiText(32, 91, "관계");
+    Meter(82, 86, 175, g_Life.CommunityScore() / 100.f, {.37f, .59f, .72f});
+    sprintf_s(line, "%d", g_Life.CommunityScore());
+    UiText(270, 91, line, muted);
 }
 
 void DrawDistrictHud()
 {
-    char line[512];
-    Panel(640, 37, 272, 50);
-    sprintf_s(line, "%s  ·  %02d시", districtNames[district], (int)clockTime);
-    UiText(526, 43, line, paper);
+    char line[256];
+    Panel(640, 37, 350, 50);
+    sprintf_s(line,
+              "%s · %d일차 · %02d시",
+              districtNames[district],
+              g_Life.day,
+              static_cast<int>(clockTime));
+    UiText(482, 43, line, paper, 320);
 }
 
 void DrawQuestTracker()
@@ -261,7 +266,7 @@ void DrawQuestTracker()
     }
     char line[512];
     Panel(1060, 132, 408, 240);
-    UiText(874, 38, "진행 중인 이야기", gold);
+    UiText(874, 38, "오늘 이어가는 작은 부탁", gold);
     UiText(874, 67, questTitles[tracked]);
     UiParagraph(874, 96, 366, GoalText(tracked), paper, 2);
     const auto *active = CurrentStep(tracked);
@@ -271,6 +276,16 @@ void DrawQuestTracker()
     sprintf_s(
         line, "단계 %d / %d   [탭] 일지", progress[tracked].items, (int)quests[tracked].size());
     UiText(874, 235, line, muted);
+    Panel(1060, 307, 408, 88);
+    sprintf_s(line,
+              "체류자 %d · %s · 시간 %d배속",
+              g_Life.activeId,
+              game::OutcomeName(g_Life.outcome),
+              lifeTimeScale);
+    UiText(874, 291, line, guideColor, 366);
+    sprintf_s(line, "안정된 생활 %d / 7일 · 30일 뒤 전화", g_Life.stableDays);
+    UiText(874, 321, line, paper, 366);
+    UiText(874, 343, "[B] 관계·생애 일지  [F6] 시간 배속", muted, 366);
 }
 
 void DrawNoticeHud()
@@ -281,54 +296,21 @@ void DrawNoticeHud()
 
 void DrawInventoryHud()
 {
-    char line[512];
+    char line[256];
     Panel(190, 674, 348, 62);
     UiIcon(44, 688, 2);
     sprintf_s(line, "화폐 %d", coins);
     UiText(70, 679, line, gold);
-    UiIcon(214, 689, 1);
-    sprintf_s(line, "장비 +%d", weapon);
-    UiText(237, 670, line);
-    UiText(237, 692, "[U] 강화 40", muted);
+    sprintf_s(line, "수확 %d회", g_Life.harvests);
+    UiText(214, 670, line);
+    UiText(214, 692, "작은 생활의 기록", muted);
 }
 
 void DrawActionsHud()
 {
-    if (tutorialStage < 8)
-    {
-        Panel(640, 674, 438, 62);
-        UiText(440, 663, "방향키 / WASD  이동", paper);
-        UiText(440, 689, "스페이스  대화·조사     F1  도움말", guideColor);
-        return;
-    }
-    char line[512];
-    const char *captions[] = {"공격", "범위 기술", "상호작용", "의뢰 일지"};
-    const char *shortcuts[] = {"J", "Q", "스페이스", "탭"};
-
-    for (int i = 0; i < 4; ++i)
-    {
-        float x = 474 + i * 104.f;
-        Panel(x, 671, 94, 70);
-        if (i != 1 || (level >= 2 && skillWait <= 0))
-        {
-            UiIcon(x, 676, i == 0 ? 1 : i == 1 ? 3 : 0);
-        }
-        UiText(x - 31, 701, captions[i]);
-        UiText(x - 30, 645, shortcuts[i], gold);
-
-        if (i == 1)
-        {
-            if (level < 2)
-            {
-                UiText(x - 28, 675, "2레벨", muted);
-            }
-            else if (skillWait > 0)
-            {
-                sprintf_s(line, "%.1f초", skillWait);
-                UiText(x - 23, 675, line, paper);
-            }
-        }
-    }
+    Panel(640, 674, 438, 62);
+    UiText(440, 663, "스페이스  이웃과 교류 · 조사", paper);
+    UiText(440, 689, "[B] 관계 일지  [E] 텃밭  [H] 휴식", guideColor);
 }
 
 void DrawControlsHud()
@@ -345,8 +327,8 @@ void DrawControlsHud()
 
 void DrawNavigationHud()
 {
-    if (QuestModal() || journal || memoryView >= 0 || pendingChoice >= 0 || helpOpen ||
-        confirmReset || confirmExit)
+    if (LifeModal() || QuestModal() || journal || memoryView >= 0 || pendingChoice >= 0 ||
+        helpOpen || confirmReset || confirmExit)
     {
         return;
     }
@@ -389,7 +371,7 @@ void DrawObjectiveBeacon()
 
 void DrawInteractionHint()
 {
-    if (tutorialStage < 8 || helpOpen || confirmReset || confirmExit)
+    if (tutorialStage < 8 || helpOpen || confirmReset || confirmExit || LifeModal())
     {
         return;
     }
@@ -401,7 +383,7 @@ void DrawInteractionHint()
         {
             if (n.map == district && NearActor(n.name, {n.x, n.y}))
             {
-                hint = "[스페이스] 대화 항목 선택";
+                hint = "[스페이스] 안부·생활·작은 부탁";
             }
         }
 
@@ -421,6 +403,14 @@ void DrawInteractionHint()
             hint = "[스페이스] 워프스테이션으로 이동";
         }
 
+        if (district == 0 && Near(kLifeFarm.x, kLifeFarm.y, 45))
+        {
+            hint = "[스페이스] 씨앗 심기·돌봄·수확";
+        }
+        if (district == 0 && Near(kLifeHome.x, kLifeHome.y, 45))
+        {
+            hint = "[스페이스] 오늘의 휴식";
+        }
         if (hint)
         {
             Panel(640, 535, 380, 40);
@@ -449,19 +439,19 @@ void DrawModalHud()
     if (helpOpen)
     {
         Panel(640, 350, 940, 560);
-        UiText(210, 123, "마지막 불빛  /  플레이 안내", gold);
-        UiText(210, 167, "도시를 걸으며 주민의 부탁과 남겨진 이야기를 따라가세요.", paper);
+        UiText(210, 123, "한 달의 이웃  /  생활 안내", gold);
+        UiText(210, 167, "한 달을 살며 관계를 쌓고, 앞선 이웃의 기록을 이어가세요.", paper);
         const char *shortcuts[] = {
-            "방향키 · WASD", "스페이스", "숫자 1~7", "탭", "J / Q", "U", "F5 / F9", "F8", "R / P"};
+            "방향키 · WASD", "스페이스", "숫자 1~7", "탭", "B / N", "E / H", "F5 / F9", "F8", "F6"};
         const char *rows[] = {"이동",
                               "대화 · 조사 · 다음 이야기",
                               "대화 항목 · 선택지 · 수리 작업",
                               "의뢰 일지 · 추적할 이야기 선택",
-                              "공격 / 2레벨부터 범위 기술",
-                              "화폐 40으로 장비 강화",
+                              "관계·생애 일지 / 다음 체류자 확인",
+                              "텃밭 돌봄 / 체험집 벤치에서 휴식",
                               "저장 / 저장 기록 불러오기",
-                              "백업 후 새 게임 초기화",
-                              "비 / 후처리 켜고 끄기"};
+                              "백업 후 마을 전체 초기화",
+                              "접속 중 생활 시간 1·10·30배속"};
         for (int i = 0; i < 9; ++i)
         {
             UiText(210, 218 + i * 35.f, shortcuts[i], gold, 180);
@@ -469,9 +459,13 @@ void DrawModalHud()
         }
         UiText(210,
                568,
-               "금빛 표식은 다음 목표입니다. 파란 발판 위에서 지역을 이동합니다.",
+               "접속 중 120초가 하루입니다. 대화 중에는 멈추고, 오프라인 시간은 반영하지 않습니다.",
                guideColor);
         UiText(210, 604, "[F1] · [ESC] · [스페이스] 닫기", muted);
+        return;
+    }
+    if (!confirmReset && DrawLifeModal())
+    {
         return;
     }
     if (!confirmReset && DrawQuestOverlay())
@@ -483,22 +477,29 @@ void DrawModalHud()
     {
         Panel(640, 342, 960, 360);
         UiText(210, 222, "진행 상황을 초기화할까요?", gold);
-        UiParagraph(
-            210, 278, 840, "레벨·장비·화폐·의뢰·기억·엔딩을 초기 상태로 되돌립니다.", paper, 2);
-        UiText(210, 318, "기존 저장은 별도 백업 후 새 게임으로 저장합니다.", muted);
+        UiParagraph(210,
+                    278,
+                    840,
+                    "모든 체류자·관계·추모와 마을의 기록을 처음부터 다시 시작합니다.",
+                    paper,
+                    2);
+        UiText(210,
+               318,
+               "현재 인물만 바꾸려면 취소 후 [N]을 사용하세요. 전체 초기화 전에는 백업합니다.",
+               muted);
         UiText(210, 394, "[1] 초기화하고 새로 시작", paper);
         UiText(210, 442, "[2] 또는 [이스케이프] 취소", paper);
 
         return;
     }
 
-    if (journal || memoryView >= 0 || pendingChoice >= 0 || (Completed() == 7 && ending == 0))
+    if (journal || memoryView >= 0 || pendingChoice >= 0)
     {
         Panel(640, 342, 960, 440);
 
         if (journal)
         {
-            UiText(185, 157, "도시 일지", gold);
+            UiText(185, 157, "마을 부탁 일지", gold);
             UiText(395, 157, "[1~7] 추적·기억 다시 보기    [탭] 닫기", muted);
 
             for (int i = 0; i < 7; ++i)
@@ -509,7 +510,7 @@ void DrawModalHud()
                       904,
                       41,
                       i == tracked ? Color{.14f, .23f, .28f} : Color{.075f, .095f, .14f});
-                sprintf_s(line, "%d  %s", i + 1, residents[i].name);
+                sprintf_s(line, "%d  %s", i + 1, ResidentDisplayName(i));
                 UiText(196, y + 5, line, textLight, 356);
                 UiText(580, y + 5, districtNames[residents[i].map], muted, 160);
                 UiText(780,
@@ -525,8 +526,8 @@ void DrawModalHud()
         }
         else if (memoryView >= 0)
         {
-            UiText(196, 175, "기억이 돌아옵니다", gold);
-            UiText(196, 240, residents[memoryView].name, muted);
+            UiText(196, 175, "한 달의 작은 기록", gold);
+            UiText(196, 240, ResidentDisplayName(memoryView), muted);
             UiParagraph(196, 300, 860, residents[memoryView].memory, paper, 4);
             UiParagraph(196,
                         480,
@@ -537,30 +538,23 @@ void DrawModalHud()
         }
         else
         {
-            bool finalChoice = pendingChoice < 0;
-            UiText(196,
-                   175,
-                   finalChoice ? "마지막 불빛 — 당신의 선택" : "무엇을 지킬 수 있도록 돕겠습니까?",
-                   gold);
-
+            UiText(196, 175, "이웃과 어떤 방식을 남길까요?", gold);
             for (int i = 0; i < 2; ++i)
             {
                 Panel(640, 286 + i * 100.f, 864, 74);
                 sprintf_s(line,
                           "[%d] %s",
                           i + 1,
-                          finalChoice
-                              ? (i == 0 ? "과거의 약속을 따라 떠난 뒤, 훗날 돌아온다"
-                                        : "이곳에서 맺은 새로운 인연 곁에 남는다")
-                              : (i == 0 ? residents[pendingChoice].a : residents[pendingChoice].b));
-                UiText(228, 292 + i * 100.f, line, paper);
+                          i == 0 ? residents[pendingChoice].a : residents[pendingChoice].b);
+                UiParagraph(228, 292 + i * 100.f, 800, line, paper, 2);
             }
-
-            UiText(210,
-                   486,
-                   finalChoice ? "어느 선택이든 성장 기록을 유지하고 탐험을 계속합니다."
-                               : "숫자 키로 선택하세요. 보상: 경험치 90 · 화폐 40",
-                   muted);
+            UiParagraph(
+                210,
+                486,
+                840,
+                "숫자로 선택하세요. 이 선택은 다음 체류자가 만나는 마을의 기록에도 남습니다.",
+                muted,
+                2);
         }
     }
 }

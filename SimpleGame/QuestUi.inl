@@ -80,7 +80,7 @@ bool DrawQuestOverlay()
 
     if (talkNpc >= 0)
     {
-        UiText(180, 166, residents[talkNpc].name, gold);
+        UiText(180, 166, ResidentDisplayName(talkNpc), gold);
         UiText(180, 205, "이야기할 항목을 숫자 키로 선택하세요.", guideColor);
         char row[512];
 
@@ -107,16 +107,24 @@ bool DrawQuestOverlay()
         UiParagraph(300, 285, 750, ItemText(q), guideColor, 2);
         UiParagraph(180, 365, 900, GoalText(q), guideColor, 2);
         UiText(180, 440, districtNames[quests[q][0].map], guideColor);
-        UiParagraph(180, 500, 900,
+        UiParagraph(180,
+                    500,
+                    900,
                     "[스페이스] 시작하기 · 미발견 물건은 현장에서 직접 찾아야 합니다.",
-                    guideColor, 2);
+                    guideColor,
+                    2);
     }
     else if (readQuest >= 0)
     {
         const auto *s = &readSnapshot;
-        UiText(180, 167, s->npc >= 0 ? residents[s->npc].name : "조사 결과", gold);
-        UiParagraph(180, 224, 900, s->goal, guideColor, 2);
-        UiParagraph(180, 300, 900, s->reply, s->npc >= 0 ? dialogueColor : guideColor, 3);
+        UiText(180, 167, s->npc >= 0 ? ResidentDisplayName(s->npc) : "조사 결과", gold);
+        UiParagraph(180, 224, 900, CurrentStoryText(s->goal).c_str(), guideColor, 2);
+        UiParagraph(180,
+                    300,
+                    900,
+                    CurrentStoryText(s->reply).c_str(),
+                    s->npc >= 0 ? dialogueColor : guideColor,
+                    3);
         UiParagraph(180, 420, 900, ItemText(readQuest), guideColor, 2);
         UiText(180, 495, "[스페이스] 계속 진행", guideColor);
     }

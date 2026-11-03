@@ -129,6 +129,18 @@ const char *EventName(WorldEventType type)
         return "travel";
     case WorldEventType::PlayerRescued:
         return "player_rescued";
+    case WorldEventType::Relationship:
+        return "relationship";
+    case WorldEventType::LifeDay:
+        return "life_day";
+    case WorldEventType::NaturalDeath:
+        return "natural_death";
+    case WorldEventType::Succession:
+        return "succession";
+    case WorldEventType::StayResult:
+        return "stay_result";
+    case WorldEventType::CharacterTransition:
+        return "character_transition";
     default:
         return "system";
     }
@@ -397,7 +409,8 @@ struct WorldMonitor::Impl
             }
             else if (command.kind == "action")
             {
-                const std::string allowed = " interact attack skill upgrade journal rain postfx "
+                const std::string allowed = " interact journal relationships farm rest call "
+                                            "next_character faster_time rain postfx "
                                             "choice_1 choice_2 choice_3 choice_4 choice_5 "
                                             "choice_6 choice_7 cancel ";
                 valid = valid && allowed.find(" " + command.name + " ") != std::string::npos;
@@ -847,7 +860,7 @@ void WorldMonitor::Publish(const MonitorSnapshot &snapshot)
         << "{\"schemaVersion\":1,\"type\":\"snapshot\",\"sessionId\":" << Quote(data.session)
         << ",\"epoch\":" << data.epoch << ",\"sequence\":" << ++data.sequence
         << ",\"timestamp\":" << Quote(Timestamp()) << ",\"elapsedSeconds\":" << elapsed
-        << ",\"currentTownId\":" << snapshot.currentTown
+        << ",\"currentTownId\":" << snapshot.currentTown << ",\"life\":" << snapshot.lifeJson
         << ",\"totals\":{\"npcCount\":" << presentNpcs
         << ",\"registeredNpcCount\":" << snapshot.npcs.size()
         << ",\"loadedMonsterCount\":" << loadedMonsters << ",\"murderCount\":";
@@ -869,7 +882,7 @@ void WorldMonitor::Publish(const MonitorSnapshot &snapshot)
         << ",\"tutorialPage\":" << snapshot.tutorialPage
         << ",\"journalOpen\":" << snapshot.journalOpen << ",\"modalOpen\":" << snapshot.modalOpen
         << ",\"resetPending\":" << snapshot.resetPending << ",\"helpOpen\":" << snapshot.helpOpen
-        << ",\"exitPending\":" << snapshot.exitPending
+        << ",\"timeScale\":" << snapshot.timeScale << ",\"exitPending\":" << snapshot.exitPending
         << ",\"navigation\":{\"active\":" << snapshot.hasNavigation
         << ",\"destinationTownId\":" << snapshot.destinationTown
         << ",\"targetX\":" << JsonNumber(snapshot.targetX)
@@ -896,8 +909,11 @@ void WorldMonitor::Publish(const MonitorSnapshot &snapshot)
         }
         separator = true;
         out << "{\"id\":" << Quote(npc.id) << ",\"name\":" << Quote(npc.name)
-            << ",\"townId\":" << npc.townId << ",\"status\":" << Quote(npc.status)
-            << ",\"questTitle\":" << Quote(npc.questTitle)
+            << ",\"personId\":" << Quote(npc.personId) << ",\"age\":" << npc.age
+            << ",\"generation\":" << npc.generation << ",\"affinity\":" << npc.affinity
+            << ",\"trust\":" << npc.trust << ",\"familiarity\":" << npc.familiarity
+            << ",\"relationship\":" << npc.relationship << ",\"townId\":" << npc.townId
+            << ",\"status\":" << Quote(npc.status) << ",\"questTitle\":" << Quote(npc.questTitle)
             << ",\"questGoal\":" << Quote(npc.questGoal) << ",\"questStage\":" << npc.questStage
             << ",\"questDone\":" << npc.questDone << ",\"questTotal\":" << npc.questTotal
             << ",\"choice\":" << npc.choice << ",\"x\":" << JsonNumber(npc.x)

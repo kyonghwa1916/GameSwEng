@@ -63,6 +63,10 @@ void SelectQuestAtNpc(int q, int npc)
 {
     Visit(residents[npc].map, residents[npc].x, residents[npc].y);
     Press(' ');
+    if (socialNpc >= 0)
+    {
+        Press('4');
+    }
     Check(talkNpc == npc, "NPC dialogue did not open");
     const auto option = std::find(talkOptions.begin(), talkOptions.end(), q);
     Check(option != talkOptions.end(), "Required quest dialogue missing");
@@ -218,12 +222,21 @@ int main()
             CompleteQuest(q, 1);
         }
         Check(Completed() == 7, "All seven requests did not complete");
-        Press('2');
-        Check(ending == 2, "Final ending choice failed");
+        Check(g_Life.outcome == game::StayOutcome::Visiting,
+              "Quest completion incorrectly forced a life ending");
+        for (int i = 0; i < 30; ++i)
+        {
+            TickLife(120);
+        }
+        Check(g_Life.callPending && g_Life.outcome == game::StayOutcome::Settled,
+              "Monthly settlement call failed");
+        Press('1');
+        Check(!g_Life.callPending, "Settlement call could not be acknowledged");
         const int savedCoins = coins;
         Check(SaveWorld(), "Completed game did not save");
         coins = 0;
-        Check(LoadWorld() && coins == savedCoins && ending == 2, "Completed save did not restore");
+        Check(LoadWorld() && coins == savedCoins && g_Life.outcome == game::StayOutcome::Settled,
+              "Completed save did not restore");
         std::puts("PASS: seven requests, repair, choices, ending and completed save");
 
         ResetWorld();
@@ -236,11 +249,15 @@ int main()
         // A malformed save must leave the current live state and open dialogue intact.
         Visit(1, residents[2].x, residents[2].y);
         Press(' ');
+        if (socialNpc >= 0)
+        {
+            Press('4');
+        }
         const int beforeNpc = talkNpc;
         const int beforeDistrict = district;
         const int beforeCoins = coins;
         std::ofstream broken(SavePath().c_str());
-        broken << "LASTLIGHT5\n0 0 0 1 0 0 0 0 0\n";
+        broken << "ONEMONTH1\n0 0 0 1 0 0 0 0 0\n";
         for (int q = 0; q < 7; ++q)
         {
             broken << "0 0 0 0\n";
@@ -255,16 +272,15 @@ int main()
         ClearQuestModal();
         memoryView = pendingChoice = -1;
         journal = false;
-        coins = 80;
-        weapon = 0;
-        Press('u');
-        Check(weapon == 1 && coins == 40, "Upgrade cost incorrect");
-        Check(LoadWorld() && weapon == 1 && coins == 40, "Upgrade was not persisted");
+        Visit(0, kLifeFarm.x, kLifeFarm.y);
+        Press('e');
+        Check(g_Life.plantedDay == g_Life.day, "Farm input did not plant");
+        Check(LoadWorld() && g_Life.plantedDay == g_Life.day, "Farm was not persisted");
         const auto normalDirectory = g_SaveDirectory;
         g_SaveDirectory += L"/missing-parent/missing-child";
         Check(!SaveWorld(), "Unwritable save reported success");
         g_SaveDirectory = normalDirectory;
-        std::printf("PASS: persistent upgrade and explicit save failure (%d checks total)\n",
+        std::printf("PASS: persistent farming and explicit save failure (%d checks total)\n",
                     checks);
         return 0;
     }

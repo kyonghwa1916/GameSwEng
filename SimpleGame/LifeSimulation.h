@@ -29,6 +29,7 @@ struct ResidentDefinition
     const char *name, *successor, *role, *preference;
     int initialAge, lifespan;
     SocialAction favorite;
+    const char *choiceA, *choiceB;
 };
 
 const std::array<ResidentDefinition, ResidentCount> &ResidentDefinitions();
@@ -51,6 +52,7 @@ struct CharacterHistory
     StayOutcome outcome = StayOutcome::Returned;
     int adaptation = 0, contacts = 0, harvests = 0, deathYear = -1;
     std::array<int, ResidentCount> choices{};
+    std::array<SocialBond, ResidentCount> bonds{};
 };
 
 struct Memorial
@@ -73,7 +75,7 @@ class LifeSimulation
     LifeSimulation();
     int year = 2026, calendarDay = 0, day = 1, activeId = 1, birthYear = 1966;
     int arrivalYear = 2026, adaptation = 50, stableDays = 0;
-    double daySeconds = 0;
+    double daySeconds = 0, stableSeconds = 0;
     StayOutcome outcome = StayOutcome::Visiting;
     bool callPending = false;
     int plantedDay = -1, wateredDay = -1, waterings = 0, harvests = 0;
@@ -107,7 +109,10 @@ class LifeSimulation
     bool Read(std::istream &stream); // Transactional: rejected data never mutates this object.
 
   private:
-    void Remember(const std::string &kind, int resident, const std::string &text);
+    void Remember(const std::string &kind,
+                  int resident,
+                  const std::string &text,
+                  int character = 0);
     void AgeWorld(bool includeActive = true);
     void FinishDay();
     void ChangeBond(int resident, int affinity, int trust, int familiarity);

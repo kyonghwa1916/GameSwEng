@@ -20,6 +20,7 @@
 #include "MeshCache.h"
 #include "RuntimePaths.h"
 #include "WorldMonitor.h"
+#include "LifeSimulation.h"
 #include <sstream>
 #include <iomanip>
 #include <locale>
@@ -54,10 +55,12 @@ GLuint g_SceneFramebuffer = 0;
 GLuint g_SceneTexture = 0;
 game::FrameProfiler g_FrameProfiler;
 game::WorldMonitor g_WorldMonitor;
+game::LifeSimulation g_Life;
 void RefreshMonitoring(bool force = false);
 void ResetMonitorObservations();
 void BeginRemoteInput();
 void EndRemoteInput();
+void FlushLifeMemories();
 std::string MonitorNpcId(int index);
 std::string MonitorMonsterId(int index);
 game::BatchRenderer g_BatchRenderer;
@@ -327,7 +330,7 @@ void ApplyPostProcess()
     glUniform1f(glGetUniformLocation(g_PostProcessProgram, "u_Effects"), postFx ? 1.0f : 0.0f);
     const bool reading = tutorialStage < 8 && tutorialPage >= 0;
     const bool modal = QuestModal() || journal || memoryView >= 0 || pendingChoice >= 0 ||
-                       helpOpen || confirmReset || confirmExit || (Completed() == 7 && ending == 0);
+                       helpOpen || confirmReset || confirmExit || LifeModal();
     glUniform1f(glGetUniformLocation(g_PostProcessProgram, "u_Shade"),
                 reading ? .68f
                 : modal ? .48f
@@ -464,6 +467,10 @@ void KeyInput(unsigned char key, int, int)
         }
         return;
     }
+    if (HandleLifeInput(key))
+    {
+        return;
+    }
     if (tutorialStage < 8)
     {
         if (key == ' ')
@@ -542,6 +549,10 @@ void KeyInput(unsigned char key, int, int)
     }
     if (key == ' ')
     {
+        if (memoryView < 0 && pendingChoice < 0 && TryLifeInteract())
+        {
+            return;
+        }
         QuestInteract();
         return;
     }
@@ -552,24 +563,6 @@ void KeyInput(unsigned char key, int, int)
     if (memoryView >= 0 || pendingChoice >= 0)
     {
         return;
-    }
-    if (key == 'q')
-    {
-        AttackWorld(true);
-    }
-    if (key == 'u')
-    {
-        if (coins >= 40 && weapon < 3)
-        {
-            coins -= 40;
-            ++weapon;
-            SaveWorld();
-            sprintf_s(notice, "장비를 강화했습니다. 공격력이 증가합니다.");
-        }
-        else
-        {
-            sprintf_s(notice, "강화에는 화폐 40이 필요합니다. 최대 강화는 +3입니다.");
-        }
     }
     if (key == 'r')
     {
@@ -591,6 +584,15 @@ void SpecialKeyInput(int key, int, int)
     }
     if (confirmExit || helpOpen)
     {
+        return;
+    }
+    if (key == GLFW_KEY_F6)
+    {
+        if (!LifeModal() && !QuestModal())
+        {
+            lifeTimeScale = lifeTimeScale == 1 ? 10 : lifeTimeScale == 10 ? 30 : 1;
+            sprintf_s(notice, "생활 시간 %d배속 · 기본 하루는 접속 중 120초입니다.", lifeTimeScale);
+        }
         return;
     }
     if (key == GLFW_KEY_F8)
@@ -681,31 +683,44 @@ void BeginRemoteInput()
         keys['w'] = keys['s'] = keys['a'] = keys['d'] = false;
         keys[name == "up" ? 'w' : name == "down" ? 's' : name == "left" ? 'a' : 'd'] = true;
     }
+    else if (name == "faster_time")
+    {
+        SpecialKeyInput(GLFW_KEY_F6, 0, 0);
+    }
     else if (name == "cancel")
     {
         // Escape can save and exit the game. Cancel only closes in-game panels.
         ClearQuestModal();
-        journal = false;
+        journal = lifeJournalOpen = nextCharacterPrompt = false;
+        socialNpc = -1;
         memoryView = pendingChoice = -1;
     }
     else
     {
         unsigned char key = 0;
-        if (name == "interact")
+        if (name == "relationships")
+        {
+            key = 'b';
+        }
+        else if (name == "farm")
+        {
+            key = 'e';
+        }
+        else if (name == "rest")
+        {
+            key = 'h';
+        }
+        else if (name == "call")
+        {
+            key = 't';
+        }
+        else if (name == "next_character")
+        {
+            key = 'n';
+        }
+        else if (name == "interact")
         {
             key = ' ';
-        }
-        else if (name == "attack")
-        {
-            key = 'j';
-        }
-        else if (name == "skill")
-        {
-            key = 'q';
-        }
-        else if (name == "upgrade")
-        {
-            key = 'u';
         }
         else if (name == "journal")
         {
@@ -802,7 +817,7 @@ int RunGame(int argc, char **argv)
         MessageBoxW(nullptr,
                     L"그래픽 환경을 시작할 수 없습니다. 그래픽 드라이버와 OpenGL 3.3 지원 여부를 "
                     L"확인해 주세요.",
-                    L"마지막 불빛 · 실행 안내",
+                    L"한 달의 이웃 · 실행 안내",
                     MB_OK | MB_ICONERROR);
         g_FrameProfiler.Shutdown();
         return 1;
@@ -813,7 +828,7 @@ int RunGame(int argc, char **argv)
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_COMPAT_PROFILE);
     glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
     g_Window = glfwCreateWindow(
-        kWindowWidth, kWindowHeight, "마지막 불빛 도시 — 의뢰, 기억, 인연", nullptr, nullptr);
+        kWindowWidth, kWindowHeight, "한 달의 이웃 — 은퇴 후 한 달 살기", nullptr, nullptr);
     if (!g_Window)
     {
         MessageBoxW(

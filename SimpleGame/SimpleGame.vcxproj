@@ -166,6 +166,8 @@
     <ClInclude Include="RuntimePaths.h" />
     <ClInclude Include="WorldMonitor.h" />
     <ClInclude Include="LifeSimulation.h" />
+    <ClInclude Include="LifeGameplay.inl" />
+    <ClInclude Include="LifeUi.inl" />
     <ClInclude Include="WorldMonitoring.inl" />
     <ClInclude Include="PrototypeScene.inl" />
     <ClInclude Include="Renderer.h" />

@@ -295,17 +295,50 @@ void InitializeScene()
             }
 
             const Color coat = coats[i];
-            Actor &npc = AddCachedPixelActor(
+            Actor &npc = AddPixelActor(
                 region,
                 residents[i].name,
                 {residents[i].x, residents[i].y},
                 0,
-                [coat]()
+                [coat, i]()
                 {
-                    Person(0, 0, coat);
+                    const Color appearance =
+                        g_Life.residents[i].generation > 0
+                            ? Color{coat.r * .7f + .12f, coat.g * .7f + .10f, coat.b * .7f + .08f}
+                            : coat;
+                    Person(0, 0, appearance, npcWalking[i]);
                     DrawBox(0, 80, 12, 12, ink);
                 },
-                {},
+                [i](Actor &self, float dt)
+                {
+                    npcWalking[i] = false;
+                    if (dt <= 0 || tutorialStage < 8 || LifeModal() || QuestModal() || journal ||
+                        helpOpen || confirmReset || confirmExit || memoryView >= 0 ||
+                        pendingChoice >= 0)
+                    {
+                        return;
+                    }
+                    Vector2 target{residents[i].x, residents[i].y};
+                    if (clockTime >= 18)
+                    {
+                        target = {residents[i].x * .6f, 30};
+                    }
+                    else if (clockTime >= 12)
+                    {
+                        target.x += i % 2 ? -35 : 35;
+                        target.y -= 20;
+                    }
+                    const auto current = self.Position();
+                    const float dx = target.x - current.x, dy = target.y - current.y;
+                    const float distance = std::hypot(dx, dy);
+                    if (distance > 1)
+                    {
+                        const float step = (std::min)(distance, dt * 35);
+                        self.Position() = {current.x + dx / distance * step,
+                                           current.y + dy / distance * step};
+                        npcWalking[i] = true;
+                    }
+                },
                 RenderPass::World,
                 true);
             AddWorldText(
@@ -314,7 +347,7 @@ void InitializeScene()
                 {-65, 48},
                 [i]()
                 {
-                    return residents[i].name;
+                    return ResidentDisplayName(i);
                 },
                 []()
                 {
@@ -379,7 +412,7 @@ void InitializeScene()
             },
             [i](Actor &self, float)
             {
-                self.visible = tutorialStage >= 8 && enemyHp[i] > 0;
+                self.visible = false; // The life-story prototype has no combat encounters.
             },
             RenderPass::World,
             true);
@@ -433,7 +466,8 @@ void InitializeScene()
         },
         [](Actor &self, float)
         {
-            self.visible = district == 1 && progress[3].items >= 2;
+            self.visible =
+                district == 1 && (progress[3].items >= 2 || (g_Life.communityProjects & (1 << 3)));
         });
     AddPixelActor(
         world,
@@ -446,7 +480,8 @@ void InitializeScene()
         },
         [](Actor &self, float)
         {
-            self.visible = district == 4 && progress[6].items >= 7;
+            self.visible =
+                district == 4 && (progress[6].items >= 7 || (g_Life.communityProjects & (1 << 6)));
         });
 
     AddPixelActor(
@@ -464,6 +499,49 @@ void InitializeScene()
         [](Actor &self, float)
         {
             self.visible = attackWait > .2f;
+        });
+
+    AddPixelActor(world,
+                  "life-farm",
+                  kLifeFarm,
+                  5,
+                  DrawLifeFarm,
+                  [](Actor &self, float)
+                  {
+                      self.visible = district == 0 && tutorialStage >= 8;
+                  });
+    AddWorldText(
+        *world.Find("life-farm"),
+        "farm-label",
+        {-44, 40},
+        []()
+        {
+            return "작은 텃밭";
+        },
+        []()
+        {
+            return guideColor;
+        });
+    AddPixelActor(world,
+                  "life-home",
+                  kLifeHome,
+                  5,
+                  DrawLifeHome,
+                  [](Actor &self, float)
+                  {
+                      self.visible = district == 0 && tutorialStage >= 8;
+                  });
+    AddWorldText(
+        *world.Find("life-home"),
+        "home-label",
+        {-44, 40},
+        []()
+        {
+            return "체험집 벤치";
+        },
+        []()
+        {
+            return paper;
         });
 
     Actor &effects = g_Scene.Add(std::unique_ptr<Actor>(new Actor("effects")));
@@ -512,7 +590,7 @@ void InitializeScene()
         DrawTutorial,
         [](Actor &self, float)
         {
-            self.visible = !confirmReset && !confirmExit && !helpOpen;
+            self.visible = !confirmReset && !confirmExit && !helpOpen && !LifeModal();
         },
         RenderPass::Overlay);
 

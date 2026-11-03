@@ -75,6 +75,8 @@ int main()
         Check(world.characters.size() == 1 &&
                   world.characters[0].outcome == game::StayOutcome::Settled,
               "Former settlement not archived");
+        Check(world.characters[0].bonds[0].familiarity > 0 && world.bonds[0].familiarity == 0,
+              "Archived personal relationships were erased or inherited by the newcomer");
         Check(world.inheritedChoices[0] == 2 && world.worldChoices[0] == 2 && world.choices[0] == 0,
               "Prior choice was erased or became new player's choice");
         Check(world.bonds[0].affinity == 4 && world.bonds[0].familiarity == 0,
@@ -107,7 +109,7 @@ int main()
         Check(restored.ToJson() == world.ToJson(),
               "World, relationships, memorials or history changed after reload");
         const auto before = restored.ToJson();
-        std::stringstream truncated("LIFE1 2026 0 1");
+        std::stringstream truncated("LIFE2 2026 0 1");
         Check(!restored.Read(truncated) && restored.ToJson() == before,
               "Truncated save mutated live world");
         game::LifeSimulation invalid = world;
@@ -116,6 +118,17 @@ int main()
         invalid.Write(corrupt);
         Check(!restored.Read(corrupt) && restored.ToJson() == before,
               "Out-of-range bond was accepted");
+        game::LifeSimulation boundary;
+        boundary.Advance(119);
+        boundary.adaptation = 60;
+        boundary.Advance(1);
+        Check(boundary.stableDays == 0, "Crossing midnight counted an entire stable day");
+        boundary.Advance(119);
+        Check(boundary.stableDays == 1, "A full 120-second stable period was not counted");
+        boundary.adaptation = 59;
+        boundary.Advance(1);
+        Check(boundary.stableDays == 0 && boundary.stableSeconds == 0,
+              "Stable period did not reset below threshold");
         game::LifeSimulation farming;
         Check(farming.TendFarm(message), "Could not plant");
         Check(!farming.TendFarm(message), "Same-day farm spam paid twice");

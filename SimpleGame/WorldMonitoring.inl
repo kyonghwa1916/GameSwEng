@@ -38,6 +38,8 @@ void RefreshMonitoring(bool force)
 
     game::MonitorSnapshot snapshot;
     snapshot.currentTown = district;
+    snapshot.lifeJson = g_Life.ToJson();
+    snapshot.timeScale = lifeTimeScale;
     snapshot.playerLevel = level;
     snapshot.playerExperience = experience;
     snapshot.playerCoins = coins;
@@ -51,7 +53,8 @@ void RefreshMonitoring(bool force)
     snapshot.tutorialStage = tutorialStage;
     snapshot.tutorialPage = tutorialPage;
     snapshot.journalOpen = journal;
-    snapshot.modalOpen = QuestModal() || tutorialPage >= 0 || memoryView >= 0 || pendingChoice >= 0;
+    snapshot.modalOpen =
+        LifeModal() || QuestModal() || tutorialPage >= 0 || memoryView >= 0 || pendingChoice >= 0;
     snapshot.resetPending = confirmReset;
     snapshot.helpOpen = helpOpen;
     snapshot.exitPending = confirmExit;
@@ -65,7 +68,37 @@ void RefreshMonitoring(bool force)
         snapshot.navigationLabel = navigation.label;
     }
     snapshot.notice = notice;
-    if (tutorialStage < 8)
+    if (nextCharacterPrompt)
+    {
+        snapshot.objective = "10년 뒤의 새 체류자를 맞을지 확인";
+        snapshot.dialogue =
+            "이전 인물의 정착·귀환·선택과 추모는 마을에 남습니다. 개인적 관계는 새로 시작합니다.";
+        snapshot.options = {"기록을 이어 다음 체류자 맞이", "현재 인물로 돌아가기"};
+    }
+    else if (g_Life.callPending)
+    {
+        snapshot.speaker = "예전 직장 동료의 전화";
+        snapshot.dialogue = std::string("이번 체류의 결과: ") + game::OutcomeName(g_Life.outcome);
+        snapshot.options = {g_Life.outcome == game::StayOutcome::Settled ? "현재 인물로 계속 생활"
+                                                                         : "남긴 기록 돌아보기",
+                            "다음 체류자 확인"};
+    }
+    else if (socialNpc >= 0)
+    {
+        snapshot.speaker = ResidentDisplayName(socialNpc);
+        snapshot.dialogue =
+            std::string(residents[socialNpc].task) + "\n" + g_Life.LegacyLine(socialNpc);
+        snapshot.options = {"안부를 나눈다",
+                            "생활 이야기를 듣는다",
+                            "수확 이야기를 나눈다",
+                            "작은 부탁·진행 중인 일 이야기"};
+    }
+    else if (lifeJournalOpen)
+    {
+        snapshot.objective = "관계와 생애 일지";
+        snapshot.options = {"지금의 관계", "이전 체류자", "추모 기록"};
+    }
+    else if (tutorialStage < 8)
     {
         snapshot.objective = tutorialGoals[tutorialStage];
         if (tutorialPage >= 0 &&
@@ -78,7 +111,7 @@ void RefreshMonitoring(bool force)
     }
     else if (talkNpc >= 0)
     {
-        snapshot.speaker = residents[talkNpc].name;
+        snapshot.speaker = ResidentDisplayName(talkNpc);
         for (int q : talkOptions)
         {
             snapshot.options.push_back(std::string(questTitles[q]) + " · " + GoalText(q));
@@ -92,9 +125,10 @@ void RefreshMonitoring(bool force)
     }
     else if (readQuest >= 0)
     {
-        snapshot.speaker = readSnapshot.npc >= 0 ? residents[readSnapshot.npc].name : "조사 결과";
-        snapshot.objective = readSnapshot.goal;
-        snapshot.dialogue = readSnapshot.reply;
+        snapshot.speaker =
+            readSnapshot.npc >= 0 ? ResidentDisplayName(readSnapshot.npc) : "조사 결과";
+        snapshot.objective = CurrentStoryText(readSnapshot.goal);
+        snapshot.dialogue = CurrentStoryText(readSnapshot.reply);
     }
     else if (repairing)
     {
@@ -156,7 +190,15 @@ void RefreshMonitoring(bool force)
             }
             game::MonitorNpc npc;
             npc.id = MonitorNpcId(i);
-            npc.name = residents[i].name;
+            npc.name = ResidentDisplayName(i);
+            npc.personId = g_Life.PersonId(i);
+            npc.age = g_Life.ResidentAge(i);
+            npc.generation = g_Life.residents[i].generation;
+            npc.alive = 1;
+            npc.affinity = g_Life.bonds[i].affinity;
+            npc.trust = g_Life.bonds[i].trust;
+            npc.familiarity = g_Life.bonds[i].familiarity;
+            npc.relationship = g_Life.BondScore(i);
             npc.townId = map;
             const auto position =
                 ActorPosition(residents[i].name, {residents[i].x, residents[i].y});

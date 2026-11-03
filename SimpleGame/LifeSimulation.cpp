@@ -47,13 +47,69 @@ std::string JsonString(const std::string &value)
 const std::array<ResidentDefinition, ResidentCount> &ResidentDefinitions()
 {
     static const std::array<ResidentDefinition, ResidentCount> definitions{
-        {{"강도윤", "강하진", "이장·밭농사", "솔직한 작업 이야기", 59, 85, SocialAction::Listening},
-         {"윤서진", "윤다은", "종묘점·생육 기록", "관찰과 질문", 34, 88, SocialAction::Listening},
-         {"한유리", "한소담", "상회·소량 출하", "작은 수확 나눔", 46, 87, SocialAction::Sharing},
-         {"백하린", "백은결", "식당·공동부엌", "부담 없는 안부", 31, 86, SocialAction::Greeting},
-         {"오태오", "오다솔", "장비 관리", "도움 주고받기", 38, 84, SocialAction::Sharing},
-         {"정세연", "정하람", "과수원", "관찰과 질문", 36, 90, SocialAction::Listening},
-         {"문정임", "문가람", "공동텃밭·꽃밭", "함께 쉬며 안부", 68, 82, SocialAction::Greeting}}};
+        {{"강도윤",
+          "강하진",
+          "이장·밭농사",
+          "솔직한 작업 이야기",
+          59,
+          85,
+          SocialAction::Listening,
+          "혼자 감당할 한 고랑을 맡는다",
+          "이웃과 작업을 나누어 맡는다"},
+         {"윤서진",
+          "윤다은",
+          "종묘점·생육 기록",
+          "관찰과 질문",
+          34,
+          88,
+          SocialAction::Listening,
+          "짧은 문장으로 재배 메모를 남긴다",
+          "그림으로 재배 메모를 남긴다"},
+         {"한유리",
+          "한소담",
+          "상회·소량 출하",
+          "작은 수확 나눔",
+          46,
+          87,
+          SocialAction::Sharing,
+          "무인 진열대로 느슨하게 나눈다",
+          "직접 만나 수확 이야기를 나눈다"},
+         {"백하린",
+          "백은결",
+          "식당·공동부엌",
+          "부담 없는 안부",
+          31,
+          86,
+          SocialAction::Greeting,
+          "정해진 날 함께 식사한다",
+          "언제든 들르는 열린 식탁을 둔다"},
+         {"오태오",
+          "오다솔",
+          "장비 관리",
+          "도움 주고받기",
+          38,
+          84,
+          SocialAction::Sharing,
+          "점검 메모를 먼저 읽는다",
+          "도구를 먼저 반납한다"},
+         {"정세연",
+          "정하람",
+          "과수원",
+          "관찰과 질문",
+          36,
+          90,
+          SocialAction::Listening,
+          "동의받은 이름과 관찰을 함께 남긴다",
+          "이름보다 돌본 방법을 남긴다"},
+         {"문정임",
+          "문가람",
+          "공동텃밭·꽃밭",
+          "함께 쉬며 안부",
+          68,
+          82,
+          SocialAction::Greeting,
+          "마당에서 함께 쓰는 조명을 둔다",
+          "이웃이 빌려 가는 조명을 만든다"}}};
     return definitions;
 }
 
@@ -126,29 +182,37 @@ std::string LifeSimulation::PersonId(int i) const
 
 std::string LifeSimulation::LegacyLine(int i) const
 {
+    const auto &definition = ResidentDefinitions().at(i);
+    std::string line;
     if (residents.at(i).generation > 0)
     {
-        return std::string(ResidentDefinitions()[i].name) +
-               " 님은 세상을 떠났습니다. 남긴 기록과 일은 후임이 이어갑니다.";
+        line =
+            std::string(definition.name) + " 님은 세상을 떠났습니다. 남긴 일은 후임이 이어갑니다. ";
     }
     if (inheritedChoices.at(i))
     {
-        return "이전 체류자의 선택 " + std::to_string(inheritedChoices[i]) +
-               "이 마을 기록에 남아 있어요. 당신의 관계는 새로 시작해도 괜찮아요.";
+        line += "이전 이웃은 '" +
+                std::string(inheritedChoices[i] == 1 ? definition.choiceA : definition.choiceB) +
+                "'를 선택했어요. 그 기록은 지금도 남아 있어요.";
+        return line;
     }
     if (!characters.empty())
     {
-        return characters.back().outcome == StayOutcome::Settled
-                   ? "먼저 왔던 이웃은 여기에 뿌리를 내렸어요. 당신도 당신의 속도로 지내요."
-                   : "돌아간 이웃도 이곳에서 함께한 시간을 남겼어요. 귀환은 관계를 지우는 일이 "
-                     "아니에요.";
+        line += characters.back().outcome == StayOutcome::Settled
+                    ? "먼저 왔던 이웃은 여기에 뿌리를 내렸어요. 당신도 당신의 속도로 지내요."
+                    : "돌아간 이웃도 함께한 시간을 남겼어요. 귀환은 관계를 지우는 일이 아니에요.";
+        return line;
     }
     return "잘한 일이 없어도 안부를 나눌 수 있어요. 오늘은 어떤 하루였나요?";
 }
 
-void LifeSimulation::Remember(const std::string &kind, int resident, const std::string &text)
+void LifeSimulation::Remember(const std::string &kind,
+                              int resident,
+                              const std::string &text,
+                              int character)
 {
-    memories.push_back({++memorySequence, year, day, activeId, resident, kind, text});
+    memories.push_back(
+        {++memorySequence, year, day, character > 0 ? character : activeId, resident, kind, text});
     if (memories.size() > 128)
     {
         memories.erase(memories.begin());
@@ -191,6 +255,7 @@ bool LifeSimulation::Socialize(int i, SocialAction action, std::string &message)
         return false;
     }
     const bool firstToday = bond.dailyMask == 0;
+    const auto beforeBond = bond;
     bond.dailyMask |= mask;
     const bool favorite = ResidentDefinitions()[i].favorite == action;
     ChangeBond(
@@ -213,6 +278,9 @@ bool LifeSimulation::Socialize(int i, SocialAction action, std::string &message)
     {
         message += " 이 주민이 편안해하는 교류였습니다.";
     }
+    message += " (호감 +" + std::to_string(bond.affinity - beforeBond.affinity) + ", 신뢰 +" +
+               std::to_string(bond.trust - beforeBond.trust) + ", 친숙함 +" +
+               std::to_string(bond.familiarity - beforeBond.familiarity) + ")";
     Remember("relationship", i, ResidentName(i) + ": " + message);
     return true;
 }
@@ -356,7 +424,8 @@ void LifeSimulation::AgeWorld(bool includeActive)
             Remember("character_death",
                      -1,
                      "이전 체류자 " + std::to_string(character.id) +
-                         "가 노환으로 세상을 떠났습니다. 정착·귀환과 선택 기록은 보존합니다.");
+                         "가 노환으로 세상을 떠났습니다. 정착·귀환과 선택 기록은 보존합니다.",
+                     character.id);
         }
     }
     if (includeActive && Age() >= 85 && outcome != StayOutcome::Deceased)
@@ -371,7 +440,6 @@ void LifeSimulation::AgeWorld(bool includeActive)
 
 void LifeSimulation::FinishDay()
 {
-    stableDays = adaptation >= 60 ? stableDays + 1 : 0;
     ++calendarDay;
     if (calendarDay >= 365)
     {
@@ -412,10 +480,18 @@ bool LifeSimulation::Advance(double seconds)
         return false;
     }
     bool changed = false;
-    daySeconds += seconds;
-    while (daySeconds >= SecondsPerLifeDay)
+    while (seconds > 0)
     {
-        daySeconds -= SecondsPerLifeDay;
+        const double portion = (std::min)(seconds, SecondsPerLifeDay - daySeconds);
+        stableSeconds = adaptation >= 60 ? stableSeconds + portion : 0;
+        stableDays = static_cast<int>(std::floor(stableSeconds / SecondsPerLifeDay + 1e-9));
+        daySeconds += portion;
+        seconds -= portion;
+        if (daySeconds + 1e-9 < SecondsPerLifeDay)
+        {
+            break;
+        }
+        daySeconds = 0;
         FinishDay();
         changed = true;
         if (callPending)
@@ -445,11 +521,12 @@ bool LifeSimulation::NextCharacter(std::string &message)
     record.birthYear = birthYear;
     record.arrivalYear = arrivalYear;
     record.finalYear = year;
-    record.outcome = outcome;
+    record.outcome = outcome == StayOutcome::Deceased ? StayOutcome::Settled : outcome;
     record.adaptation = adaptation;
     record.contacts = totalContacts;
     record.harvests = harvests;
     record.choices = choices;
+    record.bonds = bonds;
     if (outcome == StayOutcome::Deceased)
     {
         record.deathYear = birthYear + 85;
@@ -466,6 +543,7 @@ bool LifeSimulation::NextCharacter(std::string &message)
     day = 1;
     daySeconds = 0;
     stableDays = 0;
+    stableSeconds = 0;
     plantedDay = wateredDay = lastRestDay = -1;
     waterings = harvests = dailyContacts = totalContacts = 0;
     adaptation = 50;
@@ -490,10 +568,10 @@ bool LifeSimulation::NextCharacter(std::string &message)
 
 void LifeSimulation::Write(std::ostream &out) const
 {
-    out << "LIFE1\n"
+    out << "LIFE2\n"
         << year << ' ' << calendarDay << ' ' << day << ' ' << activeId << ' ' << birthYear << ' '
         << arrivalYear << ' ' << adaptation << ' ' << stableDays << ' ' << std::setprecision(17)
-        << daySeconds << ' ' << int(outcome) << ' ' << callPending << '\n'
+        << daySeconds << ' ' << stableSeconds << ' ' << int(outcome) << ' ' << callPending << '\n'
         << plantedDay << ' ' << wateredDay << ' ' << waterings << ' ' << harvests << ' '
         << lastRestDay << ' ' << dailyContacts << ' ' << totalContacts << ' ' << communityProjects
         << ' ' << memorySequence << '\n';
@@ -514,6 +592,11 @@ void LifeSimulation::Write(std::ostream &out) const
         for (int choice : record.choices)
         {
             out << ' ' << choice;
+        }
+        for (const auto &bond : record.bonds)
+        {
+            out << ' ' << bond.affinity << ' ' << bond.trust << ' ' << bond.familiarity << ' '
+                << bond.generation;
         }
         out << '\n';
     }
@@ -537,10 +620,10 @@ bool LifeSimulation::Read(std::istream &in)
     LifeSimulation next;
     std::string tag;
     int result, call;
-    if (!(in >> tag) || tag != "LIFE1" ||
+    if (!(in >> tag) || tag != "LIFE2" ||
         !(in >> next.year >> next.calendarDay >> next.day >> next.activeId >> next.birthYear >>
-          next.arrivalYear >> next.adaptation >> next.stableDays >> next.daySeconds >> result >>
-          call))
+          next.arrivalYear >> next.adaptation >> next.stableDays >> next.daySeconds >>
+          next.stableSeconds >> result >> call))
     {
         return false;
     }
@@ -549,8 +632,12 @@ bool LifeSimulation::Read(std::istream &in)
         next.birthYear > next.year || next.Age() < 60 || next.Age() > 200 ||
         next.arrivalYear > next.year || next.arrivalYear < 2026 || !IsStat(next.adaptation) ||
         next.stableDays < 0 || next.stableDays > next.day || !std::isfinite(next.daySeconds) ||
-        next.daySeconds < 0 || next.daySeconds >= SecondsPerLifeDay || result < 0 || result > 3 ||
-        call < 0 || call > 1)
+        next.daySeconds < 0 || next.daySeconds >= SecondsPerLifeDay ||
+        !std::isfinite(next.stableSeconds) || next.stableSeconds < 0 ||
+        next.stableSeconds > next.day * SecondsPerLifeDay ||
+        next.stableDays !=
+            static_cast<int>(std::floor(next.stableSeconds / SecondsPerLifeDay + 1e-9)) ||
+        result < 0 || result > 3 || call < 0 || call > 1)
     {
         return false;
     }
@@ -621,6 +708,15 @@ bool LifeSimulation::Read(std::istream &in)
         for (int &value : record.choices)
         {
             if (!(in >> value) || value < 0 || value > 2)
+            {
+                return false;
+            }
+        }
+        for (auto &bond : record.bonds)
+        {
+            if (!(in >> bond.affinity >> bond.trust >> bond.familiarity >> bond.generation) ||
+                !IsStat(bond.affinity) || !IsStat(bond.trust) || !IsStat(bond.familiarity) ||
+                bond.generation < 0 || bond.generation > 100)
             {
                 return false;
             }
@@ -730,6 +826,18 @@ std::string LifeSimulation::ToJson() const
                 out << ',';
             }
             out << record.choices[q];
+        }
+        out << "],\"relationships\":[";
+        for (int q = 0; q < ResidentCount; ++q)
+        {
+            if (q)
+            {
+                out << ',';
+            }
+            const auto &bond = record.bonds[q];
+            out << "{\"residentId\":" << q << ",\"generation\":" << bond.generation
+                << ",\"affinity\":" << bond.affinity << ",\"trust\":" << bond.trust
+                << ",\"familiarity\":" << bond.familiarity << '}';
         }
         out << "]}";
     }

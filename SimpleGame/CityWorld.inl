@@ -10,63 +10,64 @@ struct Resident
     const char *b;
 };
 
-const char *districtNames[] = {"시계광장", "월영거리", "안개항", "백록언덕", "별빛골목"};
-const Resident residents[] = {{0,
-                               -160,
-                               80,
-                               "강도윤 / 전차 차장",
-                               "도시락이 사라졌어. 찾는 김에 운행 기록도 부탁해!",
-                               "출발을 알리는 종소리. 네가 떠난 뒤에도 누군가는 기다리고 있었다.",
-                               "추억의 빈 좌석을 남긴다",
-                               "이웃들의 짐을 싣는다"},
-                              {0,
-                               160,
-                               80,
-                               "윤서진 / 기자",
-                               "주소가 사라졌다니, 기삿거리군요. 기록을 찾아 주세요.",
-                               "이곳은 편지를 보내겠다고 약속했던 주소였다.",
-                               "동의받은 이름을 공개한다",
-                               "익명으로 기사화한다"},
-                              {1,
-                               -160,
-                               80,
-                               "한유리 / 다방 주인",
-                               "신메뉴는 망했어요. 대신 축음기라도 살려 주세요.",
-                               "이 창가에서 우리는 함께 떠날 여행을 꿈꿨다.",
-                               "옛 약속의 곡을 튼다",
-                               "유리가 고른 새 곡을 튼다"},
-                              {1,
-                               160,
-                               80,
-                               "백하린 / 배우",
-                               "연습하다 결말을 잃어버렸어요. 대본 조각을 찾아 주세요.",
-                               "우리는 같은 공연을 보고도 서로 다른 결말을 상상했다.",
-                               "옛 결말을 복원한다",
-                               "하린의 새 결말을 공연한다"},
-                              {2,
-                               -160,
-                               80,
-                               "오태오 / 밀수꾼",
-                               "또 상자를 잘못 골랐군. 화물 기록 좀 찾아 줘.",
-                               "나 역시 떠나는 이유를 끝내 설명하지 못했다.",
-                               "개인 편지를 먼저 읽는다",
-                               "이웃들의 기록부터 전달한다"},
-                              {3,
-                               -160,
-                               80,
-                               "정세연 / 기록 관리인",
-                               "분류는 완벽합니다. 사라진 집들의 기록만 빼면요.",
-                               "언덕 아래 불빛 하나하나는 누군가의 집이었다.",
-                               "동의받은 원문을 전시한다",
-                               "이름을 가리고 기록을 전시한다"},
-                              {4,
-                               -160,
-                               80,
-                               "문정임 / 수선공",
-                               "하나 고치니 둘이 고장 나네. 마당 전등 부품 좀 구해 와.",
-                               "고쳐 주신 장난감. 받은 친절은 언젠가 돌려주기로 했다.",
-                               "옛 마당의 모습을 보존한다",
-                               "함께 가져갈 전등을 만든다"}};
+const char *districtNames[] = {"마을마당", "생활거리", "들녘길", "과수언덕", "농가마당"};
+const Resident residents[] = {
+    {0,
+     -160,
+     80,
+     "강도윤 / 이장",
+     "공동밭은 새 이웃이 감당할 만큼만 나누면 됩니다.",
+     "예전 직장에서는 모른다는 말을 미뤘다. 이곳에서는 함께 물어보는 법을 배운다.",
+     game::ResidentDefinitions()[0].choiceA,
+     game::ResidentDefinitions()[0].choiceB},
+    {0,
+     160,
+     80,
+     "윤서진 / 종묘점",
+     "모르는 것은 질문해 주세요. 실패한 관찰도 기록이 됩니다.",
+     "모든 답을 빨리 내놓지 않아도, 함께 관찰한 하루는 남는다.",
+     game::ResidentDefinitions()[1].choiceA,
+     game::ResidentDefinitions()[1].choiceB},
+    {1,
+     -160,
+     80,
+     "한유리 / 마을상회",
+     "조금 나온 수확도 놓을 수 있는 진열대를 만들어요.",
+     "상자에 남은 이름을 보며, 돌아간 이웃도 여기서 한때 살았음을 떠올린다.",
+     game::ResidentDefinitions()[2].choiceA,
+     game::ResidentDefinitions()[2].choiceB},
+    {1,
+     160,
+     80,
+     "백하린 / 공동부엌",
+     "완벽한 한 끼보다 편하게 앉을 의자가 먼저예요.",
+     "빈 의자를 남겨 두는 일은, 누군가에게 꼭 오라고 강요하지 않는 초대였다.",
+     game::ResidentDefinitions()[3].choiceA,
+     game::ResidentDefinitions()[3].choiceB},
+    {2,
+     -160,
+     80,
+     "오태오 / 장비 관리",
+     "빌린 도구는 다음 사람이 쓸 수 있게 돌려주세요.",
+     "회사에서 쓰던 체크리스트가 이웃에게 도구를 돌려주는 메모가 되었다.",
+     game::ResidentDefinitions()[4].choiceA,
+     game::ResidentDefinitions()[4].choiceB},
+    {3,
+     -160,
+     80,
+     "정세연 / 과수원",
+     "열매가 적게 달린 날도 나무의 한 해에 들어갑니다.",
+     "나무의 그늘은 누가 먼저 심었는지 묻지 않고 다음 사람에게 이어진다.",
+     game::ResidentDefinitions()[5].choiceA,
+     game::ResidentDefinitions()[5].choiceB},
+    {4,
+     -160,
+     80,
+     "문정임 / 공동텃밭",
+     "오늘은 잘한 일 없어도 괜찮지. 꽃 본 것도 하루 한 일인데.",
+     "누군가에게 필요한 사람이 되어야만 하루를 잘 산 것은 아니었다.",
+     game::ResidentDefinitions()[6].choiceA,
+     game::ResidentDefinitions()[6].choiceB}};
 
 struct Progress
 {
@@ -76,14 +77,65 @@ struct Progress
 Progress progress[7];
 int district = 0, tracked = 0, level = 1, experience = 0, coins = 0, weapon = 0, ending = 0;
 int pendingChoice = -1, memoryView = -1;
-float health = 100, attackWait = 0, hurtWait = 0, skillWait = 0, clockTime = 18;
+float health = 100, attackWait = 0, hurtWait = 0, skillWait = 0, clockTime = 8;
 bool keys[256] = {}, journal = false, rain = true, postFx = true;
 bool confirmReset = false;
 bool helpOpen = false, confirmExit = false;
+bool lifeJournalOpen = false, nextCharacterPrompt = false;
+int socialNpc = -1, lifeJournalTab = 0, lifeTimeScale = 1;
+bool npcWalking[7] = {};
+std::uint64_t lastPublishedLifeMemory = 0;
 float enemyFlash[3] = {}, playerFlash = 0;
 std::chrono::steady_clock::time_point lastSavedAt;
 int tutorialStage = 0, tutorialPage = 0; // 8: finished; page -1: exploration
 const float warpX[] = {-520, 520, 0, 0}, warpY[] = {0, 0, 390, -410};
+
+const char *ResidentDisplayName(int index)
+{
+    static std::array<std::string, game::ResidentCount> names;
+    static int lastYear = -1;
+    if (lastYear != g_Life.year)
+    {
+        for (int i = 0; i < game::ResidentCount; ++i)
+        {
+            names[i] = g_Life.ResidentName(i) + " / " + game::ResidentDefinitions()[i].role;
+        }
+        lastYear = g_Life.year;
+    }
+    return names.at(index).c_str();
+}
+
+bool LifeModal()
+{
+    return socialNpc >= 0 || lifeJournalOpen || nextCharacterPrompt || g_Life.callPending;
+}
+
+std::string CurrentStoryText(const char *text)
+{
+    std::string result = text ? text : "";
+    for (int i = 0; i < 7; ++i)
+    {
+        if (g_Life.residents[i].generation == 0)
+        {
+            continue;
+        }
+        const auto &definition = game::ResidentDefinitions()[i];
+        const std::string oldName = definition.name;
+        const std::string newName = definition.successor;
+        for (int shortened = 0; shortened < 2; ++shortened)
+        {
+            const auto oldPart = shortened ? oldName.substr(3) : oldName;
+            const auto newPart = shortened ? newName.substr(3) : newName;
+            std::size_t at = 0;
+            while ((at = result.find(oldPart, at)) != std::string::npos)
+            {
+                result.replace(at, oldPart.size(), newPart);
+                at += newPart.size();
+            }
+        }
+    }
+    return result;
+}
 
 game::Vector2 ActorPosition(const std::string &name, game::Vector2 fallback)
 {
@@ -120,13 +172,13 @@ const float enemyX[3] = {-360, 0, 360};
 const float enemyY = -240;
 const float itemX[3] = {-360, 0, 360};
 const float itemY = -350;
-char notice[256] = "돌아온 것을 환영합니다. 주민 곁에서 [스페이스]를 누르세요.";
+char notice[256] = "한 달의 이웃에 오신 것을 환영합니다. 오늘은 이름부터 나누어 보세요.";
 void ClearQuestModal();
 int TutorialPageCount(int stage);
 bool WatchReturned();
 std::wstring g_SaveDirectory = L".";
 
-std::wstring SavePath(const wchar_t *name = L"last_light_quests3.txt")
+std::wstring SavePath(const wchar_t *name = L"one_month_world.txt")
 {
     return g_SaveDirectory + L"/" + name;
 }
@@ -159,7 +211,8 @@ void Reward(int amount)
 
 bool SaveWorld(bool announce = false)
 {
-    const auto temporary = SavePath(L"last_light_quests3.tmp");
+    FlushLifeMemories();
+    const auto temporary = SavePath(L"one_month_world.tmp");
     std::ofstream f(temporary.c_str());
     f.imbue(std::locale::classic());
 
@@ -170,7 +223,7 @@ bool SaveWorld(bool announce = false)
         return false;
     }
 
-    f << "LASTLIGHT5\n"
+    f << "ONEMONTH1\n"
       << district << ' ' << g_PlayerX << ' ' << g_PlayerY << ' ' << level << ' ' << experience
       << ' ' << coins << ' ' << weapon << ' ' << ending << ' ' << tracked << '\n';
 
@@ -180,6 +233,7 @@ bool SaveWorld(bool announce = false)
     }
 
     f << tutorialStage << ' ' << tutorialPage << '\n';
+    g_Life.Write(f);
     f.flush();
     bool written = !!f;
     f.close();
@@ -205,7 +259,7 @@ bool SaveWorld(bool announce = false)
 void ResetWorld()
 {
     if (GetFileAttributesW(SavePath().c_str()) != INVALID_FILE_ATTRIBUTES &&
-        !CopyFileW(SavePath().c_str(), SavePath(L"last_light_quests3.backup.txt").c_str(), FALSE))
+        !CopyFileW(SavePath().c_str(), SavePath(L"one_month_world.backup.txt").c_str(), FALSE))
     {
         confirmReset = false;
         sprintf_s(notice, "기존 저장 백업에 실패하여 초기화를 취소했습니다.");
@@ -214,6 +268,11 @@ void ResetWorld()
     }
 
     ClearQuestModal();
+    g_Life = game::LifeSimulation{};
+    lastPublishedLifeMemory = 0;
+    lifeJournalOpen = nextCharacterPrompt = false;
+    socialNpc = -1;
+    lifeTimeScale = 1;
 
     for (auto &p : progress)
     {
@@ -226,7 +285,7 @@ void ResetWorld()
     level = 1;
     g_PlayerX = g_PlayerY = 0;
     health = 100;
-    clockTime = 18;
+    clockTime = 8;
     attackWait = hurtWait = skillWait = 0;
     pendingChoice = memoryView = -1;
     journal = confirmReset = helpOpen = confirmExit = false;
@@ -251,15 +310,22 @@ bool LoadWorld()
 {
     std::ifstream f(SavePath().c_str());
     f.imbue(std::locale::classic());
+    f.seekg(0, std::ios::end);
+    const auto saveBytes = f.tellg();
+    if (saveBytes > std::streamoff(4 * 1024 * 1024))
+    {
+        sprintf_s(notice, "저장 파일이 허용 크기를 초과했습니다. 현재 상태를 유지합니다.");
+        return false;
+    }
+    f.seekg(0);
     std::string tag;
     int m, l, xp, c, w, e, t;
     float x, y;
     Progress next[7];
 
-    if (!(f >> tag) || (tag != "LASTLIGHT3" && tag != "LASTLIGHT4" && tag != "LASTLIGHT5") ||
-        !(f >> m >> x >> y >> l >> xp >> c >> w >> e >> t))
+    if (!(f >> tag) || tag != "ONEMONTH1" || !(f >> m >> x >> y >> l >> xp >> c >> w >> e >> t))
     {
-        sprintf_s(notice, "저장된 기록이 없습니다. 서우의 편지에서 이야기를 시작합니다.");
+        sprintf_s(notice, "한 달 살기를 시작합니다. 이전 이야기의 저장은 별도 파일로 보존됩니다.");
 
         return false;
     }
@@ -274,7 +340,7 @@ bool LoadWorld()
             return false;
         }
 
-        if (tag == "LASTLIGHT5" && (!(f >> p.action) || p.action < 0 || p.action > 1))
+        if (!(f >> p.action) || p.action < 0 || p.action > 1)
         {
             sprintf_s(notice, "저장된 상호작용 상태가 올바르지 않습니다.");
 
@@ -306,24 +372,42 @@ bool LoadWorld()
     }
 
     int ts = 8, tp = -1;
-    const int pages[] = {5, 4, 4, 4, 4, 5, 0, 7, 0};
-
-    if (tag != "LASTLIGHT3" && (!(f >> ts >> tp) || ts < 0 || ts > 8 || tp < -1 ||
-                                tp >= (tag == "LASTLIGHT4" ? pages[ts] : TutorialPageCount(ts))))
+    if (!(f >> ts >> tp) || ts < 0 || ts > 8 || tp < -1 || tp >= TutorialPageCount(ts))
     {
         sprintf_s(notice, "튜토리얼 저장 데이터가 올바르지 않습니다.");
 
         return false;
     }
 
-    // Old dialogue page numbers changed after separating speakers. Resume the scene safely.
-    if (tag == "LASTLIGHT4" && ts < 8)
+    game::LifeSimulation nextLife;
+    if (!nextLife.Read(f))
     {
-        tp = ts == 0 ? 0 : -1;
+        sprintf_s(notice, "생활·관계·생애 기록을 읽을 수 없습니다. 현재 상태는 유지합니다.");
+        return false;
+    }
+    std::string trailing;
+    if (f >> trailing)
+    {
+        sprintf_s(notice, "저장 끝에 알 수 없는 데이터가 있습니다. 현재 상태는 유지합니다.");
+        return false;
+    }
+    for (int i = 0; i < 7; ++i)
+    {
+        if (nextLife.choices[i] != next[i].choice)
+        {
+            sprintf_s(notice, "의뢰 선택과 생애 기록이 일치하지 않습니다.");
+            return false;
+        }
     }
 
     // Parsing must finish before changing a single live game or modal field.
     ClearQuestModal();
+    g_Life = std::move(nextLife);
+    lastPublishedLifeMemory = g_Life.memorySequence;
+    socialNpc = -1;
+    lifeJournalOpen = nextCharacterPrompt = false;
+    lifeTimeScale = 1;
+    clockTime = 8 + static_cast<float>(g_Life.daySeconds / game::SecondsPerLifeDay) * 16;
     journal = confirmReset = helpOpen = confirmExit = false;
     attackWait = hurtWait = skillWait = 0;
 
@@ -398,6 +482,7 @@ bool NearActor(const std::string &name, game::Vector2 fallback, float range = 65
 
 #include "QuestFlow.inl"
 #include "Tutorial.inl"
+#include "LifeGameplay.inl"
 
 struct NavigationGoal
 {
@@ -408,6 +493,10 @@ struct NavigationGoal
 
 bool CurrentNavigation(NavigationGoal &goal)
 {
+    if (LifeModal())
+    {
+        return false;
+    }
     if (tutorialStage < 8)
     {
         if (tutorialPage >= 0)
@@ -417,6 +506,16 @@ bool CurrentNavigation(NavigationGoal &goal)
         goal.map = tutorialStage == 7 ? 1 : 0;
         goal.position = TutorialPosition();
         goal.label = tutorialGoals[tutorialStage];
+    }
+    else if (progress[tracked].stage == 0 &&
+             ((g_Life.plantedDay < 0 && g_Life.harvests == 0) ||
+              (g_Life.plantedDay >= 0 &&
+               (g_Life.wateredDay != g_Life.day ||
+                (g_Life.day - g_Life.plantedDay >= 3 && g_Life.waterings >= 2)))))
+    {
+        goal.map = 0;
+        goal.position = kLifeFarm;
+        goal.label = "마을마당의 작은 텃밭 돌보기";
     }
     else
     {
@@ -461,44 +560,6 @@ bool CurrentNavigation(NavigationGoal &goal)
     return true;
 }
 
-void AttackWorld(bool skill)
-{
-    if (!g_PlayerActor.IsActive() || attackWait > 0 || (skill && (level < 2 || skillWait > 0)))
-    {
-        return;
-    }
-
-    attackWait = .35f;
-
-    if (skill)
-    {
-        skillWait = 3;
-    }
-
-    for (int i = 0; i < 3; ++i)
-    {
-        if (enemyHp[i] > 0 &&
-            NearActor("enemy-" + std::to_string(i), {enemyX[i], enemyY}, skill ? 200.0f : 105.0f))
-        {
-            enemyHp[i] -= (skill ? 40 : 22) + weapon * 12 + level * 2;
-            enemyFlash[i] = .16f;
-
-            if (enemyHp[i] <= 0)
-            {
-                respawn[i] = 30;
-                g_WorldMonitor.Record(game::WorldEventType::MonsterDefeated,
-                                      district,
-                                      "플레이어가 약탈자를 격퇴했습니다.",
-                                      "player",
-                                      MonitorMonsterId(i));
-                Reward(15);
-                coins += 5;
-                sprintf_s(notice, "약탈자 격퇴: 경험치 +15, 화폐 +5.");
-            }
-        }
-    }
-}
-
 void TickWorld(float dt)
 {
     attackWait -= dt;
@@ -509,18 +570,20 @@ void TickWorld(float dt)
     {
         flash = (std::max)(0.f, flash - dt);
     }
-    clockTime += dt * .015f;
-
-    if (clockTime >= 24)
-    {
-        clockTime -= 24;
-    }
-
     if (!g_PlayerActor.IsActive() || (tutorialStage < 8 && tutorialPage >= 0) || QuestModal() ||
-        confirmReset || confirmExit || helpOpen || memoryView >= 0 || pendingChoice >= 0 ||
-        journal || (Completed() == 7 && ending == 0))
+        confirmReset || confirmExit || helpOpen || LifeModal() || memoryView >= 0 ||
+        pendingChoice >= 0 || journal || (Completed() == 7 && ending == 0))
     {
         return;
+    }
+
+    if (tutorialStage >= 8)
+    {
+        TickLife(dt);
+        if (LifeModal())
+        {
+            return;
+        }
     }
 
     float dx = (keys['d'] ? 1.f : 0) - (keys['a'] ? 1.f : 0),
@@ -541,58 +604,6 @@ void TickWorld(float dt)
         {
             g_PlayerY = nextY;
         }
-    }
-
-    if (tutorialStage < 8)
-    {
-        return; // First chapter teaches exploration without combat pressure.
-    }
-
-    if (keys['j'])
-    {
-        AttackWorld(false);
-    }
-
-    for (int i = 0; i < 3; ++i)
-    {
-        if (enemyHp[i] <= 0)
-        {
-            respawn[i] -= dt;
-
-            if (respawn[i] <= 0 &&
-                !Near(ActorPosition("enemy-" + std::to_string(i), {enemyX[i], enemyY}).x,
-                      ActorPosition("enemy-" + std::to_string(i), {enemyX[i], enemyY}).y,
-                      130))
-            {
-                enemyHp[i] = 50 + district * 8;
-                g_WorldMonitor.Record(game::WorldEventType::MonsterRespawned,
-                                      district,
-                                      "약탈자가 다시 나타났습니다.",
-                                      MonitorMonsterId(i));
-            }
-        }
-        else if (hurtWait <= 0 && NearActor("enemy-" + std::to_string(i), {enemyX[i], enemyY}, 45))
-        {
-            health -= 12;
-            playerFlash = .22f;
-            hurtWait = .8f;
-        }
-    }
-
-    if (g_PlayerY > 0)
-    {
-        health = (std::min)(100.f, health + dt * 12);
-    }
-
-    if (health <= 0)
-    {
-        g_WorldMonitor.Record(game::WorldEventType::PlayerRescued,
-                              district,
-                              "쓰러진 플레이어를 주민이 구조했습니다.",
-                              "player");
-        health = 100;
-        g_PlayerX = g_PlayerY = 0;
-        sprintf_s(notice, "주민이 당신을 데려왔습니다. 쉬면서 장비를 정비하고 다시 도전하세요.");
     }
 }
 
