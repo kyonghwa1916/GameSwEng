@@ -26,6 +26,10 @@ for (const path of ['/', '/dashboard.css', '/dashboard.js', '/api/state']) {
 const snapshot = JSON.parse((await request('/api/state')).text);
 assert.equal(snapshot.type, 'snapshot');
 assert.equal(snapshot.capabilities.control, 'queued-input-v1');
+assert.equal(snapshot.life.timePolicy, 'online-active-only');
+assert.equal(snapshot.life.relationships.length, snapshot.npcs.length);
+assert.ok(snapshot.life.relationships.every(bond => snapshot.npcs.some(npc => npc.id === 'npc-' + bond.residentId && npc.personId === bond.personId)));
+checks += 3;
 const body = 'action invalid';
 const controlHeaders = {'Content-Type': 'text/plain', 'Content-Length': Buffer.byteLength(body), 'X-Game-Control': '1'};
 for (const origin of ['https://example.com', 'null', `http://127.0.0.1:${port}`]) {

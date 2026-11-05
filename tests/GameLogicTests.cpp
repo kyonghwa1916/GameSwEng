@@ -201,6 +201,12 @@ int main()
         Check(confirmExit, "Escape immediately exited instead of opening confirmation");
         Press('2');
         Check(!confirmExit, "Exit confirmation could not be cancelled");
+        const double beforeOnlineTime = g_Life.daySeconds;
+        g_LifeFrameSeconds = 1;
+        TickWorld(.05f);
+        g_LifeFrameSeconds = -1;
+        Check(std::abs(g_Life.daySeconds - beforeOnlineTime - 1) < .001,
+              "Life clock incorrectly used the movement frame-time clamp");
         Visit(0, -270, 320);
         keys['s'] = true;
         for (int i = 0; i < 30; ++i)

@@ -5,7 +5,8 @@ const labels = {
     monster_defeated: "몹 격퇴", monster_respawned: "몹 재출현",
     murder: "살인", rumor: "소문·소식", quest_accepted: "의뢰 수락",
     quest_progress: "의뢰 진행", quest_completed: "의뢰 완료", choice: "선택",
-    travel: "지역 이동", player_rescued: "플레이어 구조", system: "시스템"
+    travel: "지역 이동", player_rescued: "플레이어 구조", system: "시스템",
+    relationship: "교류 관계", life_day: "하루", natural_death: "노환·추모", succession: "역할 계승", stay_result: "정착·귀환", character_transition: "새 체류자"
 };
 const state = { snapshot: null, timer: null, paused: false, busy: false, base: "" };
 
@@ -43,10 +44,100 @@ function fixed(value, decimals = 0) {
     return Number.isFinite(value) ? value.toFixed(decimals) : "미제공";
 }
 
+
+function svgNode(tag, attributes, text = "") {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
+    node.textContent = text;
+    return node;
+}
+
+function renderLife(snapshot) {
+    const life = snapshot.life;
+    if (!life?.relationships) return;
+    byId("life-person").textContent = String(life.activeCharacterId);
+    byId("life-year").textContent = life.year + "년 · " + life.age + "세";
+    byId("life-day").textContent = life.day + "일";
+    byId("life-clock").textContent = "30일 체류 · " + snapshot.ui.timeScale + "배속" + (snapshot.ui.modalOpen || snapshot.ui.helpOpen || snapshot.ui.exitPending ? " · 대화/확인 중 멈춤" : "");
+    byId("life-adaptation").textContent = life.adaptation;
+    byId("life-streak").textContent = life.stableDays + "일";
+    byId("life-community").textContent = life.communityScore;
+    byId("life-result").textContent = life.outcome + (life.callPending ? " · 결과 통화 대기" : "");
+    byId("life-farm").textContent = "수확 " + life.farming.harvests + "회 · " + (life.farming.plantedDay < 0 ? "씨앗 심기 대기" : "심은 날 " + life.farming.plantedDay + "일 · 돌봄 " + life.farming.waterings + "회");
+    const selected = byId("town-filter").value;
+    const visible = life.relationships.filter(bond => selected === "all" || String(snapshot.npcs.find(npc => npc.id === "npc-" + bond.residentId)?.townId) === selected);
+    byId("life-bonds").replaceChildren(...visible.map(bond => {
+        const row = element("tr");
+        const greeting = bond.todayMask & 1 ? "안부 완료" : "안부 가능";
+        const listening = bond.todayMask & 2 ? "이야기 완료" : "이야기 가능";
+        const values = [bond.name + " · " + (bond.generation + 1) + "대", bond.age + "세 · " + bond.role,
+            bond.affinity, bond.trust, bond.familiarity, bond.score, greeting + " / " + listening,
+            bond.inheritedChoice ? "선택 " + bond.inheritedChoice + " 계승" : "새로운 기록"];
+        for (const value of values) row.append(element("td", String(value)));
+        row.title = bond.personId + "\n" + bond.preference + "\n" + bond.legacy;
+        return row;
+    }));
+    const network = byId("life-network");
+    const shapes = [];
+    for (let i = 0; i < life.relationships.length; ++i) {
+        const bond = life.relationships[i];
+        const angle = i * Math.PI * 2 / 7 - Math.PI / 2;
+        const x = 460 + Math.cos(angle) * 340, y = 170 + Math.sin(angle) * 117;
+        shapes.push(svgNode("line", {x1:460, y1:170, x2:x, y2:y, stroke:bond.score >= 30 ? "#73d9c3" : "#43546a", "stroke-width":1 + bond.score / 16}));
+        const group = svgNode("g", {});
+        group.append(svgNode("circle", {cx:x, cy:y, r:22, fill:"#1c3b36", stroke:"#73d9c3"}),
+            svgNode("text", {x, y:y+5, "text-anchor":"middle", fill:"#e8edf5", "font-size":14}, bond.score),
+            svgNode("text", {x, y:y+42, "text-anchor":"middle", fill:"#e8edf5", "font-size":13}, bond.name));
+        group.append(svgNode("title", {}, bond.name + ": 호감 " + bond.affinity + " · 신뢰 " + bond.trust + " · 친숙함 " + bond.familiarity));
+        shapes.push(group);
+    }
+    shapes.push(svgNode("circle", {cx:460,cy:170,r:42,fill:"#453620",stroke:"#e9b979"}),
+        svgNode("text", {x:460,y:167,"text-anchor":"middle",fill:"#e9b979","font-size":14}, "체류자 " + life.activeCharacterId),
+        svgNode("text", {x:460,y:188,"text-anchor":"middle",fill:"#e8edf5","font-size":12}, life.outcome));
+    network.replaceChildren(...shapes);
+    byId("life-character-count").textContent = "보존 " + life.characters.length + "명";
+    const history = life.characters.slice().reverse().map(person => {
+        const card = element("article", "", "life-record");
+        card.append(element("strong", "체류자 " + person.id + " · " + person.outcome),
+            element("p", person.arrivalYear + "년 도착 · 적응도 " + person.adaptation + " · 교류 " + person.contacts + "회 · 수확 " + person.harvests + "회"),
+            element("small", person.alive ? "현재 " + person.age + "세 · 다른 인물로 플레이해도 생애 기록을 유지합니다." : person.deathYear + "년 노환으로 별세 · 생전의 " + person.outcome + " 기록 보존"));
+        const choices = person.choices.map((choice, i) => choice ? (i+1) + "번 부탁의 선택 " + choice : "").filter(Boolean);
+        if (choices.length) card.append(element("p", choices.join(" · "), "footnote"));
+        if (person.relationships) {
+            const details = element("details");
+            details.append(element("summary", "이 인물이 남긴 관계 수치"));
+            for (const relation of person.relationships) {
+                const role = life.relationships[relation.residentId]?.role || "주민";
+                details.append(element("p", role + " · " + (relation.generation + 1) + "대 인물: 호감 " + relation.affinity + ", 신뢰 " + relation.trust + ", 친숙함 " + relation.familiarity));
+            }
+            card.append(details);
+        }
+        return card;
+    });
+    byId("life-characters").replaceChildren(...(history.length ? history : [element("p", "첫 한 달을 살아가고 있습니다. 다음 체류자를 맞아도 이전 인물의 기록은 사라지지 않습니다.", "empty")]));
+    byId("life-memorial-count").textContent = "주민 " + life.memorials.length + "명";
+    const memorials = life.memorials.slice().reverse().map(person => {
+        const card = element("article", "", "life-record memorial");
+        card.append(element("strong", person.name + " · " + (person.generation + 1) + "대"),
+            element("p", person.birthYear + "–" + person.deathYear + "년 · " + person.cause),
+            element("small", "마지막으로 함께한 체류자와의 관계 " + person.bondAtDeath + " · 남긴 일과 선택은 마을에 이어집니다."));
+        return card;
+    });
+    byId("life-memorials").replaceChildren(...(memorials.length ? memorials : [element("p", "아직 추모 기록이 없습니다. 해가 바뀌거나 다음 체류자를 맞을 때 노화·수명을 판정합니다.", "empty")]));
+    byId("life-memories").replaceChildren(...life.memories.slice().reverse().map(memory => {
+        const row = element("li");
+        row.append(element("small", memory.year + "년 · " + memory.day + "일차 · 체류자 " + memory.characterId),
+            element("p", memory.text));
+        return row;
+    }));
+}
+
 function render(snapshot) {
+    renderLife(snapshot);
     const selectedTown = byId("town-filter").value;
     const townNames = new Map(snapshot.towns.map((town) => [town.id, town.name]));
-    const npcNames = new Map(snapshot.npcs.map((npc) => [npc.id, npc.name]));
+    const npcNames = new Map(snapshot.npcs.flatMap((npc) => [[npc.id, npc.name], [npc.personId, npc.name]]));
+    for (const person of snapshot.life?.memorials || []) npcNames.set("resident-" + person.residentId + "-person-" + person.generation, person.name + " · 추모");
 
     const oldFilter = selectedTown;
     byId("town-filter").replaceChildren(element("option", "전체 마을"));
@@ -87,18 +178,17 @@ function render(snapshot) {
         const heading = element("div", "", "town-title");
         heading.append(element("strong", town.name),
             element("span", town.mood, "badge " +
-                (town.recentMurders ? "danger" : town.tension > 0 ? "warning" : "calm")));
+                "calm"));
         card.append(heading, element("p", town.disposition, "disposition"));
-        const tensionLabel = element("small", "긴장도 " + town.tension + " / 100", "town-meta");
+        const tensionLabel = element("small", "이웃과의 관계 " + (town.relationshipScore ?? 0) + " / 100", "town-meta");
         const meter = element("meter", "", "tension");
         meter.min = 0;
         meter.max = 100;
-        meter.value = town.tension;
-        meter.setAttribute("aria-label", town.name + " 긴장도");
-        meter.title = town.moodReason;
+        meter.value = town.relationshipScore ?? 0;
+        meter.setAttribute("aria-label", town.name + " 이웃과의 관계");
+        meter.title = "이 지역 이웃들과 맺은 현재 관계의 평균입니다. 적응도와는 별도입니다.";
         card.append(tensionLabel, meter);
-        card.append(element("p", "NPC " + town.npcCount + "명 · 몹 " +
-            number(town.monsterCount) + (town.monsterCount === null ? "" : "마리"), "town-counts"));
+        card.append(element("p", "주민 " + town.npcCount + "명 · 이름을 나눈 이웃 " + (town.knownPeople ?? 0) + "명", "town-counts"));
         let observation = "미관측";
         if (town.loaded) observation = "현재 로딩 · 실시간 관측";
         else if (town.observedAtSeconds !== null) {
@@ -106,8 +196,7 @@ function render(snapshot) {
             observation = "마지막 관측 " + Math.floor(seconds) + "초 전";
         }
         card.append(element("p", observation, "town-meta"),
-            element("p", "격퇴 " + town.defeatedCount + " · 살인 " +
-                town.murderCount + " · 소문 " + town.rumorCount, "town-meta"));
+            element("p", "함께 마친 작은 부탁 " + town.completedQuests + "건", "town-meta"));
         return card;
     });
     byId("towns").replaceChildren(...townNodes);
@@ -120,7 +209,7 @@ function render(snapshot) {
             npc.visible ? "화면 표시 중" : "화면 미표시";
         const life = npc.alive === null ? "미제공" : npc.alive ? "생존" : "사망";
         const values = [npc.name, townNames.get(npc.townId) || "미상", npc.status,
-            life + (Number.isFinite(npc.health) ? " · 체력 " + npc.health : ""),
+            life + " · " + number(npc.age) + "세 · " + (Number.isFinite(npc.generation) ? npc.generation + 1 : 1) + "대",
             npc.questDone + " / " + npc.questTotal, npc.choice ? "선택 " + npc.choice : "미선택",
             deployment, fixed(npc.x) + ", " + fixed(npc.y)];
         for (const value of values) row.append(element("td", value));
@@ -171,7 +260,7 @@ function render(snapshot) {
         kind.append(time);
         const content = element("div");
         content.append(element("p", event.description));
-        const actorName = (id) => id === "player" ? "플레이어" : npcNames.get(id) ||
+        const actorName = (id) => id === "player" ? "현재 체류자" : id.startsWith("character-") ? "체류자 " + id.slice(10) : npcNames.get(id) ||
             (id.includes("-monster-") ? "약탈자" : id ? "다른 액터" : "");
         const actor = actorName(event.actorId);
         const target = actorName(event.targetId);

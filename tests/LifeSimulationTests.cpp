@@ -129,6 +129,22 @@ int main()
         boundary.Advance(1);
         Check(boundary.stableDays == 0 && boundary.stableSeconds == 0,
               "Stable period did not reset below threshold");
+        game::LifeSimulation longLife;
+        longLife.adaptation = 80;
+        PlayMonth(longLife, false);
+        Check(longLife.outcome == game::StayOutcome::Settled,
+              "Stable long-lived character did not settle");
+        longLife.callPending = false;
+        for (int years = 0; years < 20 && longLife.outcome != game::StayOutcome::Deceased; ++years)
+        {
+            longLife.Advance(86400);
+        }
+        Check(longLife.outcome == game::StayOutcome::Deceased && longLife.Age() == 85,
+              "A current character who keeps living did not reach natural death");
+        Check(longLife.NextCharacter(message) &&
+                  longLife.characters[0].outcome == game::StayOutcome::Settled &&
+                  longLife.characters[0].deathYear == 2051,
+              "Current character death erased their former settlement");
         game::LifeSimulation farming;
         Check(farming.TendFarm(message), "Could not plant");
         Check(!farming.TendFarm(message), "Same-day farm spam paid twice");

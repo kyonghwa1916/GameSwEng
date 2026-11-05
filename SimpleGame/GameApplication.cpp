@@ -36,6 +36,7 @@ namespace
 GLFWwindow *g_Window = nullptr;
 int g_FramebufferWidth = 1280;
 int g_FramebufferHeight = 720;
+double g_PreviousFrameTime = 0, g_LifeFrameSeconds = -1;
 
 const int kWindowWidth = 1280;
 const int kWindowHeight = 720;
@@ -416,14 +417,18 @@ void RenderScene()
 
 void Idle()
 {
-    static double previous = glfwGetTime();
     double now = glfwGetTime();
-    float dt = static_cast<float>((std::min)(0.05, now - previous));
-    previous = now;
+    const double elapsed = g_PreviousFrameTime > 0 ? (std::max)(0.0, now - g_PreviousFrameTime) : 0;
+    float dt = static_cast<float>((std::min)(0.05, elapsed));
+    g_PreviousFrameTime = now;
+    // A long frame affects movement stability differently from an online life clock.
+    // Gaps over two seconds represent suspension/inactivity, not offline catch-up.
+    g_LifeFrameSeconds = elapsed <= 2 ? elapsed : 0;
     g_Scene.Update(0);
     BeginRemoteInput();
     g_Scene.Update(dt);
     EndRemoteInput();
+    g_LifeFrameSeconds = -1;
     RefreshMonitoring();
 }
 
@@ -834,7 +839,7 @@ int RunGame(int argc, char **argv)
         MessageBoxW(
             nullptr,
             L"게임 창을 만들 수 없습니다. OpenGL 3.3을 지원하는 그래픽 드라이버가 필요합니다.",
-            L"마지막 불빛 · 실행 안내",
+            L"한 달의 이웃 · 실행 안내",
             MB_OK | MB_ICONERROR);
         glfwTerminate();
         g_FrameProfiler.Shutdown();
@@ -887,7 +892,7 @@ int RunGame(int argc, char **argv)
         MessageBoxW(
             nullptr,
             L"그래픽 초기화에 실패했습니다. 그래픽 드라이버를 확인한 뒤 다시 실행해 주세요.",
-            L"마지막 불빛 · 실행 안내",
+            L"한 달의 이웃 · 실행 안내",
             MB_OK | MB_ICONERROR);
         std::cerr << "프로토타입 렌더러를 초기화하지 못했습니다." << std::endl;
         ReleaseRenderer();
@@ -1010,6 +1015,7 @@ int RunGame(int argc, char **argv)
             glfwGetWindowAttrib(g_Window, GLFW_ICONIFIED))
         {
             glfwWaitEventsTimeout(0.05);
+            g_PreviousFrameTime = glfwGetTime();
             continue;
         }
         Idle();

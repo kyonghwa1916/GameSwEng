@@ -222,7 +222,7 @@ void TutorialInteract()
             {
                 progress[0].items = 1;
                 g_Life.CompleteStep(0, 0, 1);
-                g_WorldMonitor.Record(game::WorldEventType::Rumor,
+                g_WorldMonitor.Record(game::WorldEventType::Relationship,
                                       0,
                                       quests[0][0].reply,
                                       MonitorNpcId(1),

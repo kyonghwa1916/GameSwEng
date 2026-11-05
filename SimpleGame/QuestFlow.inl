@@ -386,8 +386,11 @@ void StartStep(int q)
     readSnapshot = *s;
     if (q == 1 && s->npc >= 0)
     {
-        g_WorldMonitor.Record(
-            game::WorldEventType::Rumor, district, s->reply, MonitorNpcId(s->npc), MonitorNpcId(q));
+        g_WorldMonitor.Record(game::WorldEventType::Relationship,
+                              district,
+                              s->reply,
+                              MonitorNpcId(s->npc),
+                              MonitorNpcId(q));
     }
     readCommitted = false;
     readMemory = false;

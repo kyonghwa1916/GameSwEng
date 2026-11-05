@@ -972,7 +972,12 @@ void WorldMonitor::Publish(const MonitorSnapshot &snapshot)
                        (std::min)(100,
                                   knownThreat + recentMurders * 60 + recentRumors * 12 -
                                       town.completedQuests * 5));
-        const char *mood = recentMurders           ? "흉흉함"
+        const char *mood = snapshot.socialMode
+                               ? (town.relationshipScore >= 60   ? "익숙한 이웃"
+                                  : town.relationshipScore >= 30 ? "도움을 나누는 중"
+                                  : town.knownPeople > 0         ? "서로 알아가는 중"
+                                                                 : "첫 인사를 기다림")
+                           : recentMurders         ? "흉흉함"
                            : recentRumors          ? "술렁임"
                            : knownThreat           ? "경계 중"
                            : town.completedQuests  ? "온기"
@@ -983,6 +988,8 @@ void WorldMonitor::Publish(const MonitorSnapshot &snapshot)
             << ",\"disposition\":" << Quote(town.disposition) << ",\"mood\":" << Quote(mood)
             << ",\"tension\":" << tension << ",\"loaded\":" << town.loaded
             << ",\"npcCount\":" << town.npcCount << ",\"enabledNpcCount\":" << town.enabledNpcCount
+            << ",\"relationshipScore\":" << town.relationshipScore
+            << ",\"knownPeople\":" << town.knownPeople
             << ",\"completedQuests\":" << town.completedQuests << ",\"monsterCount\":";
         if (town.monsterCount < 0)
         {

@@ -579,7 +579,7 @@ void TickWorld(float dt)
 
     if (tutorialStage >= 8)
     {
-        TickLife(dt);
+        TickLife(g_LifeFrameSeconds >= 0 ? g_LifeFrameSeconds : dt);
         if (LifeModal())
         {
             return;

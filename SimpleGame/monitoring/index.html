@@ -3,16 +3,16 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>마지막 불빛 · 세계 모니터링</title>
+    <title>한 달의 이웃 · 세계 모니터링</title>
     <link rel="stylesheet" href="dashboard.css">
     <script src="dashboard.js" defer></script>
 </head>
 <body>
     <header class="topbar">
         <div>
-            <p class="eyebrow">마지막 불빛 · 세계 모니터링</p>
-            <h1>도시의 지금을 살펴봅니다.</h1>
-            <p class="subtitle">주민, 마을 분위기, 위협과 사건을 한곳에서 관측합니다.</p>
+            <p class="eyebrow">한 달의 이웃 · 세계 모니터링</p>
+            <h1>한 달의 관계가, 마을의 다음 이야기가 됩니다.</h1>
+            <p class="subtitle">교류 관계와 변화 이유, 정착·귀환, 노화·추모와 세대 계승을 함께 관측합니다.</p>
         </div>
         <div class="connection">
             <span id="connection" class="badge" role="status">연결 대기</span>
@@ -34,11 +34,11 @@
         </section>
         <div id="error" class="notice error" role="alert" hidden></div>
         <div class="notice">
-            현재 지역의 몹 수는 실시간 관측값입니다. 다른 지역은 마지막 관측값 또는 미관측으로 표시합니다.
-            NPC의 체력·생존 정보는 현재 게임에서 제공되지 않습니다.
+            접속 중 실제 플레이 120초가 하루입니다. 대화·도움말·확인 중에는 시간이 멈추며 오프라인 시간은 반영하지 않습니다.
+            자연사는 노환으로 구분해 기록하고, 이전 인물의 정착·귀환과 선택은 사망 뒤에도 보존합니다.
         </div>
 
-        <section id="summary" class="summary" aria-label="전체 상태">
+        <section id="summary" class="summary" hidden aria-label="전체 상태">
             <article><span>마을</span><strong id="total-towns">—</strong><small>전체 지역</small></article>
             <article><span>NPC</span><strong id="total-npcs">—</strong><small>배치된 액터</small></article>
             <article><span>몹</span><strong id="total-monsters">—</strong><small>현재 로딩된 지역</small></article>
@@ -46,6 +46,37 @@
             <article><span>소문·동네 소식</span><strong id="total-rumors">—</strong><small>수신 횟수 · 미검증</small></article>
         </section>
 
+
+        <section class="summary" aria-label="한 달 살기">
+            <article><span>현재 체류자</span><strong id="life-person">—</strong><small id="life-year">—</small></article>
+            <article><span>한 달의 시간</span><strong id="life-day">—</strong><small id="life-clock">접속 중에만 진행</small></article>
+            <article><span>적응도</span><strong id="life-adaptation">—</strong><small>정착 기준 60 / 100</small></article>
+            <article><span>안정된 생활</span><strong id="life-streak">—</strong><small>연속 7일 이상 유지</small></article>
+            <article><span>이웃과의 관계</span><strong id="life-community">—</strong><small id="life-result">체류 중</small></article>
+        </section>
+        <section class="section">
+            <div class="section-title"><h2>관계의 지도</h2><span class="footnote">같은 역할의 후임도 별도의 인물입니다.</span></div>
+            <svg id="life-network" viewBox="0 0 920 340" role="img" aria-label="현재 체류자와 이웃의 관계 지도"></svg>
+            <p class="footnote">관계 = 호감 40% + 신뢰 40% + 친숙함 20%. 적응도는 관계 평균과 별도로 생활·실제 약속 이행을 반영합니다.</p>
+            <div class="table-wrap"><table>
+                <thead><tr><th>주민 · 세대</th><th>나이 · 역할</th><th>호감</th><th>신뢰</th><th>친숙함</th><th>관계</th><th>오늘의 교류</th><th>이전 체류자의 선택</th></tr></thead>
+                <tbody id="life-bonds"></tbody>
+            </table></div>
+        </section>
+        <div class="columns">
+            <section class="section">
+                <div class="section-title"><h2>먼저 살았던 사람들</h2><span id="life-character-count"></span></div>
+                <div id="life-characters" class="life-history"></div>
+            </section>
+            <section class="section">
+                <div class="section-title"><h2>떠난 이웃을 기억하며</h2><span id="life-memorial-count"></span></div>
+                <div id="life-memorials" class="life-history"></div>
+            </section>
+        </div>
+        <section class="section">
+            <div class="section-title"><h2>관계가 변한 이유 · 생활 기록</h2><span id="life-farm"></span></div>
+            <ol id="life-memories" class="events"></ol>
+        </section>
         <section class="section">
             <div class="section-title"><h2>마을별 전체 상태</h2><span id="world-time">게임 시간 대기</span></div>
             <div id="towns" class="town-grid"><p class="empty">게임을 실행하면 마을 상태가 표시됩니다.</p></div>
@@ -55,14 +86,14 @@
             <div class="section-title"><h2>주민 상태</h2><span id="npc-count"></span></div>
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>주민</th><th>마을</th><th>상태</th><th>생존·체력</th><th>의뢰 진행</th><th>선택</th><th>배치 상태</th><th>좌표</th></tr></thead>
+                    <thead><tr><th>주민</th><th>마을</th><th>상태</th><th>나이·생애</th><th>의뢰 진행</th><th>선택</th><th>배치 상태</th><th>좌표</th></tr></thead>
                     <tbody id="npcs"><tr><td colspan="8" class="empty">주민 정보를 기다립니다.</td></tr></tbody>
                 </table>
             </div>
         </section>
 
         <div class="columns">
-            <section class="section">
+            <section class="section" hidden>
                 <div class="section-title"><h2>현재 지역의 몹</h2><span id="monster-town"></span></div>
                 <div id="monsters"><p class="empty">관측 대기</p></div>
                 <p class="footnote">격퇴와 NPC 살인 사건은 별도 종류로 기록됩니다.</p>
@@ -72,14 +103,15 @@
                     <h2>사건 모니터링</h2>
                     <select id="event-filter" aria-label="사건 종류">
                         <option value="all">모든 사건</option>
-                        <option value="murder">살인</option>
-                        <option value="rumor">소문·동네 소식</option>
-                        <option value="monster_defeated">몹 격퇴</option>
-                        <option value="monster_respawned">몹 재출현</option>
-                        <option value="quest">의뢰</option>
-                        <option value="choice">선택</option>
+                        <option value="relationship">교류 관계</option>
+                        <option value="life_day">하루의 기록</option>
+                        <option value="natural_death">노환·추모</option>
+                        <option value="succession">주민 역할 계승</option>
+                        <option value="stay_result">정착·귀환</option>
+                        <option value="character_transition">새 체류자</option>
+                        <option value="quest">작은 부탁</option>
+                        <option value="choice">선택·계승</option>
                         <option value="travel">지역 이동</option>
-                        <option value="player_rescued">플레이어 구조</option>
                         <option value="system">시스템</option>
                     </select>
                 </div>

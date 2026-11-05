@@ -12,6 +12,7 @@ async function fixture(run) {
   let mode = 'normal';
   const snapshot = () => ({ type: 'snapshot', sessionId: session, sequence: 42, epoch: 1,
     npcs: [{ id: 'npc-0', name: '강도윤', questStage: 1 }], events: [{ id: 7 }],
+    life: { timePolicy: 'online-active-only', year: 2056, characters: [{ id: 1, outcome: '정착', alive: false, deathYear: 2051 }], memorials: [{ name: '문정임', deathYear: 2040 }] },
     retention: { lastEventId: 7 }, capabilities: mode === 'old' ? {} : { control: 'queued-input-v1' } });
   const server = http.createServer(async (req, res) => {
     res.setHeader('Content-Type', 'application/json');
@@ -48,6 +49,16 @@ test('initialization, tool discovery, notifications, and method errors', async (
   assert.equal((await rpc(4, 'tools/call', { name: 'missing' })).error.code, -32602);
   assert.equal((await dispatch([])).error.code, -32600);
 });
+
+test('life section preserves former outcomes, death records and online-only time', async () => fixture(async bridge => {
+  const result = await bridge.call('game_get_state', { section: 'life' });
+  assert.equal(result.life.timePolicy, 'online-active-only');
+  assert.equal(result.life.characters[0].outcome, '정착');
+  assert.equal(result.life.characters[0].alive, false);
+  assert.equal(result.life.characters[0].deathYear, 2051);
+  assert.equal(result.life.memorials[0].name, '문정임');
+  assert.equal(result.npcs, undefined);
+}));
 
 test('filtered snapshots preserve Korean text and event retention metadata', async () => fixture(async bridge => {
   const npcs = await bridge.call('game_get_state', { section: 'npcs' });

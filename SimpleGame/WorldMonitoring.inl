@@ -39,6 +39,7 @@ void RefreshMonitoring(bool force)
     game::MonitorSnapshot snapshot;
     snapshot.currentTown = district;
     snapshot.lifeJson = g_Life.ToJson();
+    snapshot.socialMode = true;
     snapshot.timeScale = lifeTimeScale;
     snapshot.playerLevel = level;
     snapshot.playerExperience = experience;
@@ -144,8 +145,11 @@ void RefreshMonitoring(bool force)
                             : tutorialStage == 3                       ? 1
                             : tutorialStage == 7                       ? 2
                                                                        : -1;
-    const char *dispositions[] = {
-        "선량한 생활마을", "문화·상업마을", "항구·거래마을", "기록·주거마을", "선량한 생활마을"};
+    const char *dispositions[] = {"공동 작업과 첫 인사",
+                                  "소량 나눔과 식탁",
+                                  "도구와 들녘의 일",
+                                  "과수원의 관찰",
+                                  "텃밭과 휴식"};
 
     for (int i = 0; i < 3; ++i)
     {
@@ -199,6 +203,11 @@ void RefreshMonitoring(bool force)
             npc.trust = g_Life.bonds[i].trust;
             npc.familiarity = g_Life.bonds[i].familiarity;
             npc.relationship = g_Life.BondScore(i);
+            town.relationshipScore += npc.relationship;
+            if (npc.familiarity > 0)
+            {
+                ++town.knownPeople;
+            }
             npc.townId = map;
             const auto position =
                 ActorPosition(residents[i].name, {residents[i].x, residents[i].y});
@@ -217,7 +226,7 @@ void RefreshMonitoring(bool force)
             npc.status =
                 !npc.actorPresent ? "액터 없음"
                 : !npc.enabled    ? "비활성"
-                : talkNpc == i || tutorialNpc == i || (readQuest >= 0 && readSnapshot.npc == i)
+                : socialNpc == i || talkNpc == i || tutorialNpc == i || (readQuest >= 0 && readSnapshot.npc == i)
                     ? "대화 중"
                 : progress[i].stage == 3 ? "의뢰 완료"
                 : progress[i].stage == 2 ? "보고 대기"
@@ -236,6 +245,10 @@ void RefreshMonitoring(bool force)
                 ++town.completedQuests;
             }
             snapshot.npcs.push_back(std::move(npc));
+        }
+        if (town.npcCount > 0)
+        {
+            town.relationshipScore /= town.npcCount;
         }
         snapshot.towns.push_back(std::move(town));
     }

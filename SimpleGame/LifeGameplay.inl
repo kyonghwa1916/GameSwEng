@@ -291,7 +291,7 @@ bool HandleLifeInput(unsigned char key)
     return false;
 }
 
-void TickLife(float dt)
+void TickLife(double dt)
 {
     const bool changed = g_Life.Advance(dt * lifeTimeScale);
     clockTime = 8 + static_cast<float>(g_Life.daySeconds / game::SecondsPerLifeDay) * 16;

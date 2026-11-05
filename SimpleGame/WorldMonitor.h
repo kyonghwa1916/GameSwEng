@@ -46,6 +46,7 @@ struct MonitorTown
     std::string name, disposition;
     int npcCount = 0, enabledNpcCount = 0, completedQuests = 0;
     int monsterCount = -1, monsterCapacity = -1;
+    int relationshipScore = 0, knownPeople = 0;
     bool loaded = false;
     double observedAt = -1;
 };
@@ -67,6 +68,7 @@ struct MonitorSnapshot
     bool helpOpen = false, exitPending = false, hasNavigation = false;
     int timeScale = 1;
     std::string lifeJson = "{}";
+    bool socialMode = false;
     int destinationTown = 0;
     float targetX = 0, targetY = 0;
     std::string navigationLabel;

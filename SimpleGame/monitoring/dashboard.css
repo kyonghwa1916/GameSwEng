@@ -123,3 +123,15 @@ pre { max-height: 460px; overflow: auto; background: #10151e; padding: 16px; bor
     .summary article { padding: 12px 16px; }
     .event { grid-template-columns: 82px 1fr; }
 }
+/* Life relationships and biographies share the same native state stream. */
+#life-network { width: 100%; max-height: 360px; background: #121b25; border-radius: 10px; margin-bottom: 20px; }
+#life-network text { font-family: "Malgun Gothic", system-ui, sans-serif; }
+.life-history { display: grid; gap: 12px; max-height: 550px; overflow: auto; }
+.life-record { border: 1px solid var(--line); border-left: 3px solid var(--accent); padding: 14px 16px; border-radius: 8px; }
+.life-record p { margin: 7px 0; }
+.life-record small { color: var(--muted); }
+.life-record.memorial { border-left-color: var(--warm); }
+#life-memories { max-height: 420px; overflow-y: auto; }
+#life-memories li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+#life-memories p { margin: 5px 0; }
+#life-memories small { color: var(--accent); }

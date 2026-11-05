@@ -4,14 +4,14 @@ import readline from 'node:readline';
 import { pathToFileURL } from 'node:url';
 
 const directions = ['up', 'down', 'left', 'right'];
-const actions = ['interact', 'attack', 'skill', 'upgrade', 'journal', 'rain', 'postfx',
+const actions = ['interact', 'journal', 'relationships', 'farm', 'rest', 'call', 'next_character', 'faster_time', 'rain', 'postfx',
   'choice_1', 'choice_2', 'choice_3', 'choice_4', 'choice_5', 'choice_6', 'choice_7', 'cancel'];
-const sections = ['all', 'player', 'ui', 'npcs', 'towns', 'monsters', 'events'];
+const sections = ['all', 'player', 'ui', 'life', 'npcs', 'towns', 'monsters', 'events'];
 const schema = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 export const tools = [
   {
     name: 'game_get_state',
-    description: 'Read a running SimpleGame snapshot (updated every 500 ms). NPC entries include quest progress. Events are the latest retained events, not the full history. Monsters outside the loaded town are not simulated.',
+    description: 'Read the running monthly life game (updated every 500 ms). life includes online-only time, daily relationship caps, adaptation, settlement/return, prior characters, inherited choices and natural-death memorials. Stable NPC role IDs have distinct personIds after succession. Events contain recent observations; life histories are persisted.',
     inputSchema: schema({ section: { type: 'string', enum: sections, default: 'all' } }),
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
@@ -24,7 +24,7 @@ export const tools = [
   },
   {
     name: 'game_action',
-    description: 'Send one in-game action. interact advances dialogue; attack/skill use combat; upgrade spends currency; choice_1..7 select contextual options; journal/rain/postfx toggle. cancel closes quest/journal/memory/choice panels (not tutorial pages). Existing tutorial/modal/cooldown rules apply. Choices may affect progress and saving. No reset, load, exit, arbitrary code, or direct state editing is exposed. Do not retry uncertain commands.',
+    description: 'Send a life-game input. interact talks/advances dialogue. NPC social menu choices 1/2/3 are greeting/listening/harvest sharing, and 4 opens small requests. relationships opens the biography journal; farm/rest require proximity to the town plot/bench. faster_time cycles 1/10/30x while actively playing; conversations pause time. next_character opens a confirmation after settlement/return, and choice_1 confirms a ten-year transition that ages residents and previous characters. call reopens the month result. cancel closes panels but cannot dismiss a required result call. Changes auto-save. No reset, arbitrary code, or direct stat editing. Never retry uncertain commands.',
     inputSchema: schema({ action: { type: 'string', enum: actions } }, ['action']),
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   },

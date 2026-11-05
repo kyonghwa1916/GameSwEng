@@ -563,7 +563,7 @@ void InitializeScene()
         [](Actor &self, float)
         {
             const bool showHud = (tutorialStage >= 8 || tutorialPage < 0) && !helpOpen &&
-                                 !confirmExit && !confirmReset;
+                                 !confirmExit && !confirmReset && !LifeModal();
             for (const auto &child : self.Children())
             {
                 if (child->Name() != "tutorial" && child->Name() != "dialogue-and-journal")
