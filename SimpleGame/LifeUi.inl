@@ -110,7 +110,10 @@ bool DrawLifeModal()
     {
         Panel(640, 350, 1000, 580);
         UiText(180, 108, "한 달의 이웃  /  관계와 생애 일지", gold);
-        UiText(180, 147, "[1] 지금의 관계    [2] 이전 체류자    [3] 추모 기록", guideColor);
+        UiText(180,
+               147,
+               "[1] 지금의 관계    [2] 이전 체류자    [3] 추모 기록    [4] 집·생활 동선",
+               guideColor);
         sprintf_s(line,
                   "%d년 · 체류자 %d · %d일차 · %d세 · %s · 적응도 %d",
                   g_Life.year,
@@ -173,7 +176,7 @@ bool DrawLifeModal()
                 UiText(180, 279 + (i - first) * 36.f, line, paper, 920);
             }
         }
-        else
+        else if (lifeJournalTab == 2)
         {
             UiText(180, 232, "먼저 떠난 이웃의 일과 관계는 마을에 남습니다.", muted);
             if (g_Life.memorials.empty())
@@ -199,7 +202,28 @@ bool DrawLifeModal()
                 UiText(180, 279 + (i - first) * 36.f, line, paper, 920);
             }
         }
-        if (!g_Life.memories.empty())
+        else
+        {
+            sprintf_s(line,
+                      "현재 %02d:%02d · 오전 일터 / 낮 마당 / 오후 산책 / 20시 이후 귀가",
+                      static_cast<int>(clockTime),
+                      static_cast<int>(clockTime * 60) % 60);
+            UiText(180, 232, line, muted, 920);
+            for (int i = 0; i < 7; ++i)
+            {
+                const auto p = ActorPosition(residents[i].name, {residents[i].x, residents[i].y});
+                const float y = 274 + i * 39.f;
+                sprintf_s(line,
+                          "%s · %s%s",
+                          g_Life.ResidentName(i).c_str(),
+                          ResidentActivity(i),
+                          npcWalking[i] ? " · 걷는 중" : "");
+                UiText(180, y, line, paper, 920);
+                sprintf_s(line, "%s · 현재 위치 %.0f, %.0f", residentHomes[i].address, p.x, p.y);
+                UiText(200, y + 18, line, guideColor, 900);
+            }
+        }
+        if (lifeJournalTab != 3 && !g_Life.memories.empty())
         {
             UiParagraph(180, 560, 920, g_Life.memories.back().text.c_str(), guideColor, 2, 24);
         }

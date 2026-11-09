@@ -12,6 +12,7 @@ HTML·CSS·JavaScript는 실행 파일에 포함된다.
 - 이전 체류자의 정착·귀환, 생전의 관계 수치·선택·수확과 사망 연도.
 - 노환으로 별세한 주민의 추모, 생전 관계와 해당 역할을 잇는 별개의 인물.
 - 작은 부탁의 진행, 공동 작업, 텃밭 돌봄과 최근 생활 기록.
+- 주민의 집 주소·현관 좌표·현재 활동·목적지·이동 중 여부·귀가 여부.
 
 관계 점수는 호감 40% + 신뢰 40% + 친숙함 20%다.
 적응도는 이 평균과 별도이며 실제 생활과 약속 이행을 반영한다.
@@ -33,6 +34,10 @@ FPS 안정을 위한 이동 시간 제한과 생활 시간 누적을 분리했�
 
 GET /api/state는 schemaVersion=1의 snapshot을 반환한다.
 기존 player, ui, npcs, towns, events 필드에 life를 추가했다.
+각 npcs 항목의 homeAddress, homeX, homeY는 집 주소와 현관의 접근 좌표다.
+activity, destinationX, destinationY, moving, atHome으로 실제 생활 동선을 조회한다.
+목적지와 현재 좌표는 분리되어 있으며, 생활권이 화면에 없어도 진행한다.
+B → 4는 집·생활 동선 일지를 열고 생활 시간과 모든 주민을 일시 정지한다.
 
 life에는 timePolicy, secondsPerDay, year, day, daySeconds, activeCharacterId, age,
 adaptation, stableDays, outcome, callPending, communityScore, farming이 있다.

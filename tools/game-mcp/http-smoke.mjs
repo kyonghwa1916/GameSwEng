@@ -30,6 +30,10 @@ assert.equal(snapshot.life.timePolicy, 'online-active-only');
 assert.equal(snapshot.life.relationships.length, snapshot.npcs.length);
 assert.ok(snapshot.life.relationships.every(bond => snapshot.npcs.some(npc => npc.id === 'npc-' + bond.residentId && npc.personId === bond.personId)));
 checks += 3;
+assert.ok(snapshot.npcs.every(npc => typeof npc.homeAddress === 'string' && npc.homeAddress.length > 0));
+assert.ok(snapshot.npcs.every(npc => typeof npc.activity === 'string' && Number.isFinite(npc.homeX) && Number.isFinite(npc.homeY)));
+assert.ok(snapshot.npcs.every(npc => [true, false, 0, 1].includes(npc.moving) && [true, false, 0, 1].includes(npc.atHome)));
+checks += 3;
 const body = 'action invalid';
 const controlHeaders = {'Content-Type': 'text/plain', 'Content-Length': Buffer.byteLength(body), 'X-Game-Control': '1'};
 for (const origin of ['https://example.com', 'null', `http://127.0.0.1:${port}`]) {

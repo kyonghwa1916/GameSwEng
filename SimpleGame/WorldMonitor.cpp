@@ -914,11 +914,17 @@ void WorldMonitor::Publish(const MonitorSnapshot &snapshot)
             << ",\"trust\":" << npc.trust << ",\"familiarity\":" << npc.familiarity
             << ",\"relationship\":" << npc.relationship << ",\"townId\":" << npc.townId
             << ",\"status\":" << Quote(npc.status) << ",\"questTitle\":" << Quote(npc.questTitle)
-            << ",\"questGoal\":" << Quote(npc.questGoal) << ",\"questStage\":" << npc.questStage
-            << ",\"questDone\":" << npc.questDone << ",\"questTotal\":" << npc.questTotal
-            << ",\"choice\":" << npc.choice << ",\"x\":" << JsonNumber(npc.x)
-            << ",\"y\":" << JsonNumber(npc.y) << ",\"actorPresent\":" << npc.actorPresent
-            << ",\"enabled\":" << npc.enabled << ",\"visible\":" << npc.visible << ",\"health\":";
+            << ",\"homeAddress\":" << Quote(npc.homeAddress)
+            << ",\"activity\":" << Quote(npc.activity) << ",\"homeX\":" << JsonNumber(npc.homeX)
+            << ",\"homeY\":" << JsonNumber(npc.homeY)
+            << ",\"destinationX\":" << JsonNumber(npc.destinationX)
+            << ",\"destinationY\":" << JsonNumber(npc.destinationY) << ",\"moving\":" << npc.moving
+            << ",\"atHome\":" << npc.atHome << ",\"questGoal\":" << Quote(npc.questGoal)
+            << ",\"questStage\":" << npc.questStage << ",\"questDone\":" << npc.questDone
+            << ",\"questTotal\":" << npc.questTotal << ",\"choice\":" << npc.choice
+            << ",\"x\":" << JsonNumber(npc.x) << ",\"y\":" << JsonNumber(npc.y)
+            << ",\"actorPresent\":" << npc.actorPresent << ",\"enabled\":" << npc.enabled
+            << ",\"visible\":" << npc.visible << ",\"health\":";
         if (npc.health < 0)
         {
             out << "null";

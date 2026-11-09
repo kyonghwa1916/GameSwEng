@@ -128,7 +128,7 @@ bool TryLifeInteract()
             return true;
         }
     }
-    return false;
+    return TryResidentHome();
 }
 
 void StartNextStay()
@@ -156,6 +156,7 @@ void StartNextStay()
     lifeJournalTab = 1;
     lifeTimeScale = 1;
     clockTime = 8;
+    ResetResidentRoutines();
     std::fill(std::begin(keys), std::end(keys), false);
     ResetMonitorObservations();
     g_WorldMonitor.ResetTracking(
@@ -180,7 +181,7 @@ bool HandleLifeInput(unsigned char key)
     }
     if (lifeJournalOpen)
     {
-        if (key >= '1' && key <= '3')
+        if (key >= '1' && key <= '4')
         {
             lifeJournalTab = key - '1';
         }

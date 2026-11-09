@@ -61,7 +61,8 @@ void Visit(int map, float x, float y)
 
 void SelectQuestAtNpc(int q, int npc)
 {
-    Visit(residents[npc].map, residents[npc].x, residents[npc].y);
+    const auto p = ActorPosition(residents[npc].name, {residents[npc].x, residents[npc].y});
+    Visit(residents[npc].map, p.x, p.y);
     Press(' ');
     if (socialNpc >= 0)
     {
@@ -286,7 +287,114 @@ int main()
         g_SaveDirectory += L"/missing-parent/missing-child";
         Check(!SaveWorld(), "Unwritable save reported success");
         g_SaveDirectory = normalDirectory;
-        std::printf("PASS: persistent farming and explicit save failure (%d checks total)\n",
+        std::puts("PASS: persistent farming and explicit save failure");
+
+        ResetWorld();
+        tutorialStage = 8;
+        tutorialPage = -1;
+        ResetResidentRoutines();
+        bool routesClear = true, destinationsClear = true;
+        // Exercise every activity/variation, including a route around the entire home.
+        for (int i = 0; i < 7; ++i)
+        {
+            for (int phase = 0; phase < 6; ++phase)
+            {
+                for (int visit = 0; visit < 4; ++visit)
+                {
+                    const auto goal = ResidentDestination(i, phase, visit);
+                    const auto start = ResidentPorch(i);
+                    const auto route = ResidentRoute(residents[i].map, start, goal);
+                    destinationsClear &= ResidentWalkable(residents[i].map, goal);
+                    routesClear &= !route.empty();
+                    auto previous = start;
+                    for (const auto p : route)
+                    {
+                        for (int sample = 0; sample <= 10; ++sample)
+                        {
+                            const float t = sample / 10.f;
+                            routesClear &= ResidentWalkable(residents[i].map,
+                                                            {previous.x + (p.x - previous.x) * t,
+                                                             previous.y + (p.y - previous.y) * t},
+                                                            0);
+                        }
+                        previous = p;
+                    }
+                }
+            }
+        }
+        Check(destinationsClear && routesClear,
+              "Routine destinations/routes cross a solid building");
+        bool movementClear = true, allReturned = true;
+        for (float hour : {8.f, 11.f, 13.f, 15.f, 18.f, 21.f})
+        {
+            clockTime = hour;
+            for (int frame = 0; frame < 600; ++frame)
+            {
+                for (int i = 0; i < 7; ++i)
+                {
+                    auto &actor = *g_Scene.Find(residents[i].name);
+                    TickResident(i, actor, .1f);
+                    movementClear &= ResidentWalkable(residents[i].map, actor.Position(), 0);
+                }
+            }
+        }
+        for (int i = 0; i < 7; ++i)
+        {
+            allReturned &= residentRoutines[i].atHome;
+            const auto p = g_Scene.Find(residents[i].name)->Position();
+            socialNpc = i;
+            TickResident(i, *g_Scene.Find(residents[i].name), 1);
+            Check(p.x == g_Scene.Find(residents[i].name)->Position().x &&
+                      p.y == g_Scene.Find(residents[i].name)->Position().y,
+                  "Resident walked away during conversation");
+            socialNpc = -1;
+            Visit(residents[i].map, residentHomes[i].house.x, residentHomes[i].house.y + 40);
+            const auto *blocking = g_Scene.BlockingAt({g_PlayerX, g_PlayerY});
+            Check(blocking && blocking->Name() == "resident-home-" + std::to_string(i),
+                  "Resident home does not block movement in its own district");
+        }
+        Check(movementClear && allReturned,
+              "Daily routines cannot return home without crossing walls");
+        Visit(0, 0, 0);
+        clockTime = 11;
+        const auto beforeRoam = g_Scene.Find(residents[0].name)->Position();
+        for (int frame = 0; frame < 100; ++frame)
+        {
+            TickResident(0, *g_Scene.Find(residents[0].name), .1f);
+        }
+        const auto afterRoam = g_Scene.Find(residents[0].name)->Position();
+        Check(std::hypot(afterRoam.x - beforeRoam.x, afterRoam.y - beforeRoam.y) > 50,
+              "Resident has no autonomous roaming");
+        helpOpen = true;
+        TickResident(0, *g_Scene.Find(residents[0].name), 10);
+        Check(g_Scene.Find(residents[0].name)->Position().x == afterRoam.x &&
+                  g_Scene.Find(residents[0].name)->Position().y == afterRoam.y,
+              "Resident routine advanced while life time is paused");
+        helpOpen = false;
+        clockTime = 21;
+        ResetResidentRoutines();
+        Check(residentRoutines[0].atHome, "Evening save restore did not place resident at home");
+        g_Scene.Find(residents[6].name)->Position() = {residents[6].x, residents[6].y};
+        g_LifeFrameSeconds = .5;
+        TickResident(6, *g_Scene.Find(residents[6].name), .05f);
+        g_LifeFrameSeconds = -1;
+        const auto unclamped = g_Scene.Find(residents[6].name)->Position();
+        Check(std::hypot(unclamped.x - residents[6].x, unclamped.y - residents[6].y) > 10,
+              "Resident routes used the player movement clamp instead of active life seconds");
+        Press('b');
+        Press('4');
+        Check(lifeJournalOpen && lifeJournalTab == 3, "Home/routine journal tab cannot open");
+        Press('b');
+        for (auto &p : progress)
+        {
+            p.stage = 3;
+        }
+        const auto beforeCompleteClock = g_Life.daySeconds;
+        TickWorld(.1f);
+        Check(g_Life.daySeconds > beforeCompleteClock,
+              "Completing all requests stopped the living village clock");
+        std::printf("PASS: seven homes, collision-safe daily routines, pause and journal (%d "
+                    "checks total)\n",
                     checks);
         return 0;
     }

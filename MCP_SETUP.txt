@@ -1,6 +1,9 @@
 한 달의 이웃 · MCP 연결
 
 Codex → Node.js stdio MCP 서버 → 로컬 HTTP 서버 → 게임 스레드 명령 큐
+game_get_state의 npcs에는 집 주소·현관·현재 활동·목적지·이동·귀가 상태가 포함됩니다.
+relationships 뒤 choice_4로 집·생활 동선 일지를 엽니다. 일지에서는 주민과 시간이 멈춥니다.
+resident-playthrough.mjs는 도입부를 완료한 별도 QA 게임에서 전원 이동·귀가를 검증합니다.
 Unreal Engine으로 이식하지 않고 현재 GLFW/OpenGL 게임을 사용한다.
 Node.js 20 이상이면 npm 패키지 설치 없이 실행한다.
 

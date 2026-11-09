@@ -208,7 +208,8 @@ function render(snapshot) {
         const deployment = !npc.actorPresent ? "액터 없음" : !npc.enabled ? "비활성" :
             npc.visible ? "화면 표시 중" : "화면 미표시";
         const life = npc.alive === null ? "미제공" : npc.alive ? "생존" : "사망";
-        const values = [npc.name, townNames.get(npc.townId) || "미상", npc.status,
+        const activity = [npc.activity, npc.homeAddress, npc.status].filter(Boolean).join(" · ");
+        const values = [npc.name, townNames.get(npc.townId) || "미상", activity,
             life + " · " + number(npc.age) + "세 · " + (Number.isFinite(npc.generation) ? npc.generation + 1 : 1) + "대",
             npc.questDone + " / " + npc.questTotal, npc.choice ? "선택 " + npc.choice : "미선택",
             deployment, fixed(npc.x) + ", " + fixed(npc.y)];

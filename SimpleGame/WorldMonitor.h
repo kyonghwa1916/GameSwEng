@@ -32,6 +32,9 @@ struct MonitorNpc
 {
     std::string id, name, status, questTitle, questGoal;
     std::string personId;
+    std::string homeAddress, activity;
+    float homeX = 0, homeY = 0, destinationX = 0, destinationY = 0;
+    bool moving = false, atHome = false;
     int age = 0, generation = 0, affinity = 0, trust = 0, familiarity = 0, relationship = 0;
     int townId = 0, questStage = 0, questDone = 0, questTotal = 0, choice = 0;
     float x = 0, y = 0;

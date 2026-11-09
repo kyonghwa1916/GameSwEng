@@ -84,6 +84,8 @@ bool helpOpen = false, confirmExit = false;
 bool lifeJournalOpen = false, nextCharacterPrompt = false;
 int socialNpc = -1, lifeJournalTab = 0, lifeTimeScale = 1;
 bool npcWalking[7] = {};
+void ResetResidentRoutines();
+bool TryResidentHome();
 std::uint64_t lastPublishedLifeMemory = 0;
 float enemyFlash[3] = {}, playerFlash = 0;
 std::chrono::steady_clock::time_point lastSavedAt;
@@ -286,6 +288,7 @@ void ResetWorld()
     g_PlayerX = g_PlayerY = 0;
     health = 100;
     clockTime = 8;
+    ResetResidentRoutines();
     attackWait = hurtWait = skillWait = 0;
     pendingChoice = memoryView = -1;
     journal = confirmReset = helpOpen = confirmExit = false;
@@ -447,6 +450,7 @@ bool LoadWorld()
         "저장 기록을 불러왔습니다. 사건 집계와 마을 관측을 새로 시작합니다.");
     ResetMonitorObservations();
     sprintf_s(notice, "불러왔습니다. 당신의 선택은 그대로 남아 있습니다.");
+    ResetResidentRoutines();
     return true;
 }
 
@@ -483,6 +487,7 @@ bool NearActor(const std::string &name, game::Vector2 fallback, float range = 65
 #include "QuestFlow.inl"
 #include "Tutorial.inl"
 #include "LifeGameplay.inl"
+#include "ResidentRoutines.inl"
 
 struct NavigationGoal
 {
@@ -572,7 +577,7 @@ void TickWorld(float dt)
     }
     if (!g_PlayerActor.IsActive() || (tutorialStage < 8 && tutorialPage >= 0) || QuestModal() ||
         confirmReset || confirmExit || helpOpen || LifeModal() || memoryView >= 0 ||
-        pendingChoice >= 0 || journal || (Completed() == 7 && ending == 0))
+        pendingChoice >= 0 || journal)
     {
         return;
     }

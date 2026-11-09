@@ -96,7 +96,7 @@ void RefreshMonitoring(bool force)
     }
     else if (lifeJournalOpen)
     {
-        snapshot.objective = "관계와 생애 일지";
+        snapshot.objective = lifeJournalTab == 3 ? "주민의 집과 생활 동선" : "관계와 생애 일지";
         snapshot.options = {"지금의 관계", "이전 체류자", "추모 기록"};
     }
     else if (tutorialStage < 8)
@@ -196,6 +196,15 @@ void RefreshMonitoring(bool force)
             npc.id = MonitorNpcId(i);
             npc.name = ResidentDisplayName(i);
             npc.personId = g_Life.PersonId(i);
+            npc.homeAddress = residentHomes[i].address;
+            const auto porch = ResidentPorch(i);
+            npc.homeX = porch.x;
+            npc.homeY = porch.y;
+            npc.activity = ResidentActivity(i);
+            npc.moving = npcWalking[i];
+            npc.atHome = residentRoutines[i].atHome;
+            npc.destinationX = residentRoutines[i].destination.x;
+            npc.destinationY = residentRoutines[i].destination.y;
             npc.age = g_Life.ResidentAge(i);
             npc.generation = g_Life.residents[i].generation;
             npc.alive = 1;
@@ -223,15 +232,15 @@ void RefreshMonitoring(bool force)
             npc.questDone = progress[i].items;
             npc.questTotal = static_cast<int>(quests[i].size());
             npc.choice = progress[i].choice;
-            npc.status =
-                !npc.actorPresent ? "액터 없음"
-                : !npc.enabled    ? "비활성"
-                : socialNpc == i || talkNpc == i || tutorialNpc == i || (readQuest >= 0 && readSnapshot.npc == i)
-                    ? "대화 중"
-                : progress[i].stage == 3 ? "의뢰 완료"
-                : progress[i].stage == 2 ? "보고 대기"
-                : progress[i].stage == 1 ? "의뢰 진행 중"
-                                         : "의뢰 수락 가능";
+            npc.status = !npc.actorPresent ? "액터 없음"
+                         : !npc.enabled    ? "비활성"
+                         : socialNpc == i || talkNpc == i || tutorialNpc == i ||
+                                 (readQuest >= 0 && readSnapshot.npc == i)
+                             ? "대화 중"
+                         : progress[i].stage == 3 ? "의뢰 완료"
+                         : progress[i].stage == 2 ? "보고 대기"
+                         : progress[i].stage == 1 ? "의뢰 진행 중"
+                                                  : "의뢰 수락 가능";
             if (npc.actorPresent)
             {
                 ++town.npcCount;

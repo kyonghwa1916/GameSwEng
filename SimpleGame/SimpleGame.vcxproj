@@ -168,6 +168,7 @@
     <ClInclude Include="LifeSimulation.h" />
     <ClInclude Include="LifeGameplay.inl" />
     <ClInclude Include="LifeUi.inl" />
+    <ClInclude Include="ResidentRoutines.inl" />
     <ClInclude Include="WorldMonitoring.inl" />
     <ClInclude Include="PrototypeScene.inl" />
     <ClInclude Include="Renderer.h" />

@@ -263,6 +263,79 @@ void CreateDistrictActors(Actor &parent, int map)
     }
 }
 
+void CreateResidentHome(Actor &region, int i)
+{
+    const Color walls[] = {{.52f, .44f, .32f},
+                           {.40f, .52f, .42f},
+                           {.57f, .40f, .32f},
+                           {.54f, .43f, .50f},
+                           {.38f, .46f, .51f},
+                           {.48f, .49f, .34f},
+                           {.59f, .48f, .33f}};
+    const Color wall = walls[i];
+    Actor &house = AddCachedPixelActor(
+        region,
+        "resident-home-" + std::to_string(i),
+        residentHomes[i].house,
+        0,
+        [wall]()
+        {
+            DrawBox(0, -5, 73, 8, ink);
+            DrawBox(0, 40, 64, 44, ink);
+            DrawBox(0, 40, 60, 40, wall);
+            for (int roof = 0; roof < 5; ++roof)
+            {
+                DrawBox(0, 80 + roof * 7.f, 74 - roof * 10.f, 5, {.33f, .24f, .24f});
+            }
+            DrawBox(0, 19, 14, 23, ink);
+            DrawBox(0, 18, 10, 20, {.25f, .20f, .17f});
+            DrawBox(6, 17, 2, 2, gold);
+            for (int side : {-1, 1})
+            {
+                DrawBox(side * 37.f, 43, 15, 17, ink);
+                DrawBox(side * 37.f, 43, 11, 13, {.27f, .40f, .46f});
+                DrawBox(side * 37.f, 43, 1, 13, paper);
+                DrawBox(side * 37.f, 43, 11, 1, paper);
+                DrawBox(side * 58.f, -9, 8, 7, {.36f, .26f, .20f});
+                DrawBox(side * 58.f, 0, 10, 5, {.30f, .48f, .31f});
+            }
+            DrawBox(0, -18, 23, 4, {.47f, .43f, .36f});
+        },
+        {},
+        RenderPass::World,
+        true);
+    house.blocksMovement = true;
+    house.boundsMin = {-62, 0};
+    house.boundsMax = {62, 90};
+    AddPixelActor(
+        house,
+        "porch-light",
+        {20, 29},
+        1,
+        []()
+        {
+            DrawBox(0, 0, 4, 6, gold);
+        },
+        [i](Actor &self, float)
+        {
+            self.visible = residentRoutines[i].atHome;
+        });
+    AddWorldText(
+        house,
+        "address",
+        {-72, 132},
+        [i]() -> const char *
+        {
+            static std::array<std::string, 7> labels;
+            labels[i] = g_Life.ResidentName(i) + "의 집";
+            return labels[i].c_str();
+        },
+        []()
+        {
+            return paper;
+        });
+}
+
 void InitializeScene()
 {
     g_PlayerActor.layer = 0;
@@ -295,6 +368,7 @@ void InitializeScene()
             }
 
             const Color coat = coats[i];
+            CreateResidentHome(region, i);
             Actor &npc = AddPixelActor(
                 region,
                 residents[i].name,
@@ -311,33 +385,7 @@ void InitializeScene()
                 },
                 [i](Actor &self, float dt)
                 {
-                    npcWalking[i] = false;
-                    if (dt <= 0 || tutorialStage < 8 || LifeModal() || QuestModal() || journal ||
-                        helpOpen || confirmReset || confirmExit || memoryView >= 0 ||
-                        pendingChoice >= 0)
-                    {
-                        return;
-                    }
-                    Vector2 target{residents[i].x, residents[i].y};
-                    if (clockTime >= 18)
-                    {
-                        target = {residents[i].x * .6f, 30};
-                    }
-                    else if (clockTime >= 12)
-                    {
-                        target.x += i % 2 ? -35 : 35;
-                        target.y -= 20;
-                    }
-                    const auto current = self.Position();
-                    const float dx = target.x - current.x, dy = target.y - current.y;
-                    const float distance = std::hypot(dx, dy);
-                    if (distance > 1)
-                    {
-                        const float step = (std::min)(distance, dt * 35);
-                        self.Position() = {current.x + dx / distance * step,
-                                           current.y + dy / distance * step};
-                        npcWalking[i] = true;
-                    }
+                    TickResident(i, self, dt);
                 },
                 RenderPass::World,
                 true);
@@ -595,5 +643,6 @@ void InitializeScene()
         RenderPass::Overlay);
 
     g_SceneInitialized = true;
+    ResetResidentRoutines();
     g_Scene.Update(0);
 }
