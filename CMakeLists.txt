@@ -15,7 +15,7 @@ add_executable(SimpleGame
     SimpleGame/PrototypeMain.cpp SimpleGame/GameApplication.cpp
     SimpleGame/Actor.cpp SimpleGame/SceneGraph.cpp SimpleGame/FunctionalActor.cpp
     SimpleGame/BatchRenderer.cpp SimpleGame/MeshCache.cpp SimpleGame/FrameProfiler.cpp
-    SimpleGame/WorldMonitor.cpp SimpleGame/LifeSimulation.cpp SimpleGame/stdafx.cpp SimpleGame/MonitoringResources.rc)
+    SimpleGame/WorldMonitor.cpp SimpleGame/LifeSimulation.cpp SimpleGame/StylizedRenderer.cpp SimpleGame/stdafx.cpp SimpleGame/MonitoringResources.rc)
 target_compile_features(SimpleGame PRIVATE cxx_std_14)
 target_compile_definitions(SimpleGame PRIVATE GLEW_STATIC UNICODE _UNICODE)
 target_compile_options(SimpleGame PRIVATE /utf-8)
@@ -35,7 +35,7 @@ if(BUILD_TESTING)
     add_executable(GameLogicTests tests/GameLogicTests.cpp
         SimpleGame/Actor.cpp SimpleGame/SceneGraph.cpp SimpleGame/FunctionalActor.cpp
         SimpleGame/BatchRenderer.cpp SimpleGame/MeshCache.cpp SimpleGame/FrameProfiler.cpp
-        SimpleGame/WorldMonitor.cpp SimpleGame/LifeSimulation.cpp SimpleGame/stdafx.cpp SimpleGame/MonitoringResources.rc)
+        SimpleGame/WorldMonitor.cpp SimpleGame/LifeSimulation.cpp SimpleGame/StylizedRenderer.cpp SimpleGame/stdafx.cpp SimpleGame/MonitoringResources.rc)
     target_compile_features(GameLogicTests PRIVATE cxx_std_14)
     target_compile_definitions(GameLogicTests PRIVATE GLEW_STATIC UNICODE _UNICODE)
     target_compile_options(GameLogicTests PRIVATE /utf-8)

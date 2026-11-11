@@ -2,3 +2,4 @@
 MONITOR_HTML RCDATA "monitoring\\index.html"
 MONITOR_CSS RCDATA "monitoring\\dashboard.css"
 MONITOR_JS RCDATA "monitoring\\dashboard.js"
+STYLIZED_MESHES RCDATA "Art\\village.meshpack"

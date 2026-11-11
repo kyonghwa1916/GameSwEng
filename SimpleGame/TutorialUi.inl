@@ -42,8 +42,8 @@ void DrawTutorial()
     const Color body = line.tone == StoryTone::Guide       ? guideColor
                        : line.tone == StoryTone::Narration ? narrationColor
                                                            : dialogueColor;
-    UiBox(640, 54, 1280, 108, ink);
-    UiBox(640, 680, 1280, 80, ink);
+    UiBox(640, 54, 1280, 108, {.95f, .94f, .85f});
+    UiBox(640, 680, 1280, 80, {.95f, .94f, .85f});
     UiText(54, 49, "한 달의 이웃", gold);
     UiText(54, 81, "1장  ·  출근 대신 첫 인사를", muted);
     UiText(1030, 49, "F1  플레이 안내", muted, 200);

@@ -21,6 +21,7 @@
 #include "RuntimePaths.h"
 #include "WorldMonitor.h"
 #include "LifeSimulation.h"
+#include "StylizedRenderer.h"
 #include <sstream>
 #include <iomanip>
 #include <locale>
@@ -65,6 +66,7 @@ void FlushLifeMemories();
 std::string MonitorNpcId(int index);
 std::string MonitorMonsterId(int index);
 game::BatchRenderer g_BatchRenderer;
+game::StylizedRenderer g_StylizedRenderer;
 game::MeshCache g_MeshCache;
 game::RectMesh *g_CapturedMesh = nullptr;
 const std::string g_GeometryRevision = "geometry-v1/" __DATE__ "/" __TIME__ "/";
@@ -116,32 +118,11 @@ uniform float u_Shade;
 
 void main()
 {
-    vec2 pixelUv = (floor(v_Uv * vec2(640.0, 360.0)) + 0.5) / vec2(640.0, 360.0);
-    vec3 center = texture(u_Scene, pixelUv).rgb;
-    vec2 fromCenter = v_Uv - vec2(0.5);
-    float edgeAmount = smoothstep(0.16, 0.50, dot(fromCenter, fromCenter));
-
-    // The blur is only mixed in at the edge, keeping the player and nearby details crisp.
-    vec2 blurOffset = u_InvResolution * (2.0 + edgeAmount * 5.0);
-    vec3 blurred = center * 0.28;
-    blurred += texture(u_Scene, v_Uv + vec2( blurOffset.x, 0.0)).rgb * 0.12;
-    blurred += texture(u_Scene, v_Uv + vec2(-blurOffset.x, 0.0)).rgb * 0.12;
-    blurred += texture(u_Scene, v_Uv + vec2(0.0,  blurOffset.y)).rgb * 0.12;
-    blurred += texture(u_Scene, v_Uv + vec2(0.0, -blurOffset.y)).rgb * 0.12;
-    blurred += texture(u_Scene, v_Uv + blurOffset).rgb * 0.06;
-    blurred += texture(u_Scene, v_Uv - blurOffset).rgb * 0.06;
-    blurred += texture(u_Scene, v_Uv + vec2(blurOffset.x, -blurOffset.y)).rgb * 0.06;
-    blurred += texture(u_Scene, v_Uv + vec2(-blurOffset.x, blurOffset.y)).rgb * 0.06;
-    vec3 color = mix(center, blurred, edgeAmount * 0.18 * u_Effects);
-
-    // Filmic-style exposure mapping prevents bright lamps from becoming flat white.
-    color = vec3(1.0) - exp(-color * u_Exposure);
-    color = pow(color, vec3(1.0 / 2.2));
-
-    float vignette = 1.0 - smoothstep(0.16, 0.50, dot(fromCenter, fromCenter));
-    color *= mix(1.0, mix(0.42, 1.0, vignette), u_Effects);
-    color = floor(color * 15.0 + 0.5) / 15.0;
-    if(u_Effects < 0.5) color = clamp(texture(u_Scene, v_Uv).rgb, 0.0, 1.0);
+    // Continuous matte illustration color; no pixel grid, color quantization,
+    // depth of field, bloom, chromatic aberration or lens effects.
+    vec3 color = max(vec3(0),texture(u_Scene,v_Uv).rgb);
+    color = pow(color,vec3(1.0/2.2));
+    color = mix(color,color*vec3(1.018,1.005,.98),u_Effects*.35);
     float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
     color = mix(color, vec3(luminance), u_Memory * 0.85);
     FragColor = vec4(color * u_Shade, 1.0);
@@ -315,6 +296,7 @@ void DrawRain()
 
 #include "PrototypeScene.inl"
 #include "WorldMonitoring.inl"
+#include "StylizedVillage.inl"
 
 void ApplyPostProcess()
 {
@@ -325,7 +307,7 @@ void ApplyPostProcess()
     glUniform2f(glGetUniformLocation(g_PostProcessProgram, "u_InvResolution"),
                 1.0f / kWindowWidth,
                 1.0f / kWindowHeight);
-    glUniform1f(glGetUniformLocation(g_PostProcessProgram, "u_Exposure"), 1.35f);
+    glUniform1f(glGetUniformLocation(g_PostProcessProgram, "u_Exposure"), 1.0f);
     glUniform1f(glGetUniformLocation(g_PostProcessProgram, "u_Memory"),
                 InMemoryScene() ? 1.0f : 0.0f);
     glUniform1f(glGetUniformLocation(g_PostProcessProgram, "u_Effects"), postFx ? 1.0f : 0.0f);
@@ -333,8 +315,8 @@ void ApplyPostProcess()
     const bool modal = QuestModal() || journal || memoryView >= 0 || pendingChoice >= 0 ||
                        helpOpen || confirmReset || confirmExit || LifeModal();
     glUniform1f(glGetUniformLocation(g_PostProcessProgram, "u_Shade"),
-                reading ? .68f
-                : modal ? .48f
+                reading ? .82f
+                : modal ? .74f
                         : 1.f);
 
     GLint position = glGetAttribLocation(g_PostProcessProgram, "a_Position");
@@ -368,7 +350,7 @@ void RenderScene()
     glClear(GL_COLOR_BUFFER_BIT);
     glViewport(0, 0, kWindowWidth, kWindowHeight);
     g_BatchRenderer.BeginPass(false);
-    g_Scene.Render(game::RenderPass::World);
+    DrawStylizedVillage();
     g_BatchRenderer.Flush(game::FlushReason::PassEnd);
     context.worldMs = std::chrono::duration<double, std::milli>(Clock::now() - phaseStart).count();
     phaseStart = Clock::now();
@@ -380,28 +362,9 @@ void RenderScene()
     const int viewX = (g_FramebufferWidth - viewWidth) / 2;
     const int viewY = (g_FramebufferHeight - viewHeight) / 2;
     glViewport(viewX, viewY, viewWidth, viewHeight);
-    const bool uiModal = (tutorialStage < 8 && tutorialPage >= 0) || QuestModal() || journal ||
-                         memoryView >= 0 || pendingChoice >= 0 || helpOpen || confirmReset ||
-                         confirmExit || (Completed() == 7 && ending == 0);
-    if (postFx || InMemoryScene() || uiModal)
-    {
-        ApplyPostProcess();
-    }
-    else
-    {
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, g_SceneFramebuffer);
-        glBlitFramebuffer(0,
-                          0,
-                          kWindowWidth,
-                          kWindowHeight,
-                          viewX,
-                          viewY,
-                          viewX + viewWidth,
-                          viewY + viewHeight,
-                          GL_COLOR_BUFFER_BIT,
-                          GL_LINEAR);
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    }
+    // Linear 3D lighting always needs display conversion. The existing postFx key
+    // controls the optional warm grade, never the correctness of the output gamma.
+    ApplyPostProcess();
     context.postMs = std::chrono::duration<double, std::milli>(Clock::now() - phaseStart).count();
     phaseStart = Clock::now();
     g_BatchRenderer.BeginPass(true);
@@ -770,6 +733,7 @@ void EndRemoteInput()
 void ReleaseRenderer()
 {
     ReleaseUiFont();
+    g_StylizedRenderer.Shutdown();
     g_BatchRenderer.Shutdown();
     if (g_SquareVbo != 0)
     {
@@ -899,6 +863,21 @@ int RunGame(int argc, char **argv)
         glfwDestroyWindow(g_Window);
         glfwTerminate();
         g_FrameProfiler.Shutdown();
+        return 1;
+    }
+
+    std::string artError;
+    if (!g_StylizedRenderer.Initialize(artError,
+                                       []()
+                                       {
+                                           g_FrameProfiler.RecordDrawCall();
+                                       }))
+    {
+        g_FrameProfiler.Event("stylized_renderer_error=" + artError);
+        MessageBoxA(nullptr, artError.c_str(), "3D graphics initialization", MB_OK | MB_ICONERROR);
+        ReleaseRenderer();
+        glfwDestroyWindow(g_Window);
+        glfwTerminate();
         return 1;
     }
 

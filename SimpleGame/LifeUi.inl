@@ -137,7 +137,7 @@ bool DrawLifeModal()
                       y - 5,
                       932,
                       32,
-                      i % 2 ? Color{.09f, .13f, .18f} : Color{.065f, .09f, .14f});
+                      i % 2 ? Color{.90f, .91f, .81f} : Color{.94f, .94f, .86f});
                 sprintf_s(line, "%s · %d세", g_Life.ResidentName(i).c_str(), g_Life.ResidentAge(i));
                 UiText(180, y, line, paper, 340);
                 sprintf_s(line, "%d", g_Life.bonds[i].affinity);

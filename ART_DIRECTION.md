@@ -1,0 +1,58 @@
+# 한 달의 이웃 — 따뜻한 2.5D 아트
+
+사용자 제공 이미지는 시점·비율·조명·색감의 시각적 참고로만 사용했다. 이미지 픽셀, 인물 디자인,
+구도와 개별 오브젝트를 가져오지 않았다. 기존 마을·생활 역할·집·공동밭에 맞춰 새 모델을 제작했다.
+
+## 실제 게임 표현
+
+- 정사영 3/4 카메라: 원근 왜곡 없이 지면과 성인 SD 인물의 앞면을 함께 본다.
+- 플레이어와 주민 7명: 실제 출력 메시 기준 플레이어 약 3.17등신, 파트별 헤어·옷·신체와 팔다리.
+- 캐릭터당 약 4,100~4,800 삼각형. 복잡한 실사 디테일 대신 실루엣과 재질의 큰 덩어리를 사용한다.
+- 주택·일터·나무·관목·돌·꽃·벤치·표지·램프·무·호박·곡물 등 총 31개 메시를 Blender에서 제작했다.
+- Roughness 0.88, Metallic 0, 낮은 Specular. 사진 텍스처 없이 재질 색과 노멀로 표현한다.
+- 따뜻한 방향광, 하늘/지면 간접광, 2048 그림자 맵의 25탭 PCF, 6방향 로컬 AO 베이크.
+- 굵은 색 영역과 절제된 저주파 색 변화. 과한 Bloom·DOF·Lens Flare·픽셀 양자화는 사용하지 않는다.
+- 크림색 패널, 세이지·황토색 강조로 UI도 같은 팔레트에 맞췄다.
+
+## 편집과 재생성
+
+`Art/StylizedVillage/village_library.blend`를 Blender에서 연다.
+`Village Art Preview` 장면에는 마을의 조립 예시와 직교 카메라·광원이 있다.
+원래 장면에는 에셋별 컬렉션이 있으며 캐릭터의 hair/body/clothing/limb 파트가 분리되어 있다.
+각 컬렉션의 instance_offset은 바닥 중심이어서 링크·인스턴스로 재사용할 수 있다.
+
+재현 가능한 제작 파이프라인:
+
+```powershell
+& 'C:/Program Files/Blender Foundation/Blender 5.2/blender.exe' --background --factory-startup --python tools/art/build_stylized_village.py
+& 'C:/Program Files/Blender Foundation/Blender 5.2/blender.exe' --background --factory-startup --python tools/art/validate_stylized_assets.py
+```
+
+제작 스크립트는 원본을 다시 만든다. 수작업으로 편집한 원본은 아래 명령으로 별도 내보낸다.
+이 내보내기는 Blender 원본을 재생성하거나 덮어쓰지 않는다.
+
+```powershell
+& 'C:/Program Files/Blender Foundation/Blender 5.2/blender.exe' Art/StylizedVillage/village_library.blend --background --python tools/art/export_stylized_library.py
+```
+
+`Scene` 장면의 에셋 컬렉션을 편집하고 저장한 뒤 내보낸다. `motion_group` 속성 0은 몸통,
+1/2는 좌우 다리, 3/4는 좌우 팔, 5는 머리다. 새 파트에도 같은 번호를 지정하면 걷기에 참여한다.
+원본 모델은 기존 resource 폴더와 별도 경로에 보관했다.
+
+`SimpleGame/Art/village.meshpack`은 좌표·부드러운 노멀·색·AO·동작 파트 번호를 담는다.
+실행 파일 리소스에 포함되므로 게임 실행에 Blender나 외부 에셋 폴더가 필요하지 않다.
+내보낸 뒤 게임을 다시 빌드하면 수정된 메시가 실행 파일 리소스에 반영된다.
+
+## 코드와 동작 범위
+
+`StylizedRenderer`는 메시·카메라·조명·그림자와 화면 변환만 담당한다.
+`StylizedVillage.inl`은 기존 액터·위치·생활 상태를 읽어 표시할 뿐 값을 변경하지 않는다.
+캐릭터의 팔·다리 움직임은 렌더링 파트의 변형이며 새로운 게임 애니메이션 상태를 만들지 않는다.
+기존 충돌 영역과 집·일터의 바닥 범위를 맞췄다. 처마는 높이에 있는 시각적 돌출이다.
+게임의 입력·이동·상호작용·관계·루틴·생애·저장 모델은 수정하지 않았다.
+기존 저장은 그대로 읽는다. 카메라에 맞춘 화면 방향 안내와 월드 이름표만 화면 좌표로 투영한다.
+
+AO는 자기 모델 내부의 로컬 베이크이고, 동적 오브젝트의 접지는 실시간 그림자로 표현한다.
+SSAO·실시간 GI·PBR 텍스처·골격 리깅·네트워크 기능을 구현했다고 주장하지 않는다.
+날씨 상태는 조명 색에만 부드럽게 반영하며 기존 강한 화면 빗줄기는 새 스타일에서 표시하지 않는다.
+이전 픽셀 도형 코드는 기존 액터와 테스트의 호환을 위해 남겨 두었지만 월드 그리기에는 사용하지 않는다.

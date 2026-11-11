@@ -1,8 +1,8 @@
 // Code-native pixel sprites: transparent dots and a small shared palette.
-const Color ink = {.025f, .035f, .065f}, gold = {.90f, .65f, .28f}, paper = {.92f, .85f, .65f};
-const Color textLight = {.90f, .92f, .90f}, muted = {.52f, .61f, .65f};
-const Color dialogueColor = {.96f, .87f, .70f}, guideColor = {.42f, .82f, .94f},
-            narrationColor = {.70f, .73f, .81f};
+const Color ink = {.23f, .29f, .24f}, gold = {.57f, .33f, .13f}, paper = {.27f, .32f, .26f};
+const Color textLight = {.25f, .30f, .26f}, muted = {.43f, .48f, .42f};
+const Color dialogueColor = {.29f, .32f, .25f}, guideColor = {.22f, .43f, .37f},
+            narrationColor = {.43f, .45f, .36f};
 
 void PixelSprite(float x, float y, const char *art, int width, int height, float size, Color coat)
 {
@@ -197,11 +197,10 @@ void UiParagraph(float x,
 
 void Panel(float x, float y, float w, float h)
 {
-    UiBox(x + 4, y + 5, w, h, ink);
-    UiBox(x, y, w, h, {.24f, .34f, .40f});
-    UiBox(x, y, w - 4, h - 4, ink);
-    UiBox(x, y, w - 10, h - 10, {.055f, .075f, .12f});
-    UiBox(x, y - h / 2 + 2, w - 12, 2, {.45f, .62f, .64f});
+    UiBox(x + 2, y + 4, w, h, {.38f, .43f, .33f});
+    UiBox(x, y, w, h, {.64f, .69f, .55f});
+    UiBox(x, y, w - 3, h - 3, {.96f, .95f, .88f});
+    UiBox(x, y - h / 2 + 2, w - 12, 2, {.79f, .73f, .53f});
 }
 
 void UiIcon(float x, float y, int kind)
@@ -265,33 +264,32 @@ void DrawQuestTracker()
         return;
     }
     char line[512];
-    Panel(1060, 132, 408, 240);
-    UiText(874, 38, "오늘 이어가는 작은 부탁", gold);
-    UiText(874, 67, questTitles[tracked]);
-    UiParagraph(874, 96, 366, GoalText(tracked), paper, 2);
+    Panel(1108, 98, 312, 172);
+    UiText(970, 38, "오늘 이어가는 작은 부탁", gold);
+    UiText(970, 66, questTitles[tracked], textLight, 278);
+    UiParagraph(970, 93, 278, GoalText(tracked), paper, 2, 22);
     const auto *active = CurrentStep(tracked);
     sprintf_s(line, "목적지  %s", districtNames[active ? active->map : residents[tracked].map]);
-    UiText(874, 151, line, guideColor);
-    UiParagraph(874, 183, 366, ItemText(tracked), paper, 2, 23);
+    UiText(970, 141, line, guideColor, 278);
     sprintf_s(
         line, "단계 %d / %d   [탭] 일지", progress[tracked].items, (int)quests[tracked].size());
-    UiText(874, 235, line, muted);
-    Panel(1060, 307, 408, 88);
+    UiText(970, 169, line, muted, 278);
+    Panel(1108, 238, 312, 88);
     sprintf_s(line,
               "체류자 %d · %s · 시간 %d배속",
               g_Life.activeId,
               game::OutcomeName(g_Life.outcome),
               lifeTimeScale);
-    UiText(874, 291, line, guideColor, 366);
+    UiText(970, 222, line, guideColor, 278);
     sprintf_s(line, "안정된 생활 %d / 7일 · 30일 뒤 전화", g_Life.stableDays);
-    UiText(874, 321, line, paper, 366);
-    UiText(874, 343, "[B] 관계·생애 일지  [F6] 시간 배속", muted, 366);
+    UiText(970, 250, line, paper, 278);
+    UiText(970, 274, "[B] 일지  [F6] 시간 배속", muted, 278);
 }
 
 void DrawNoticeHud()
 {
-    Panel(640, 595, 824, 66);
-    UiParagraph(248, 587, 784, notice, paper, 2, 23);
+    Panel(640, 610, 740, 54);
+    UiParagraph(286, 603, 708, notice, paper, 2, 22);
 }
 
 void DrawInventoryHud()
@@ -337,9 +335,11 @@ void DrawNavigationHud()
     {
         return;
     }
-    const float dx = goal.position.x - g_PlayerX;
-    const float dy = goal.position.y - g_PlayerY;
-    const bool isClose = std::hypot(dx, dy) < 38;
+    const auto screen = g_StylizedRenderer.Project(goal.position.x / 100, goal.position.y / 100, 0);
+    const auto playerScreen = g_StylizedRenderer.Project(g_PlayerX / 100, g_PlayerY / 100, 0);
+    const float dx = (screen[0] - playerScreen[0]) * 640;
+    const float dy = (screen[1] - playerScreen[1]) * 360;
+    const bool isClose = std::hypot(goal.position.x - g_PlayerX, goal.position.y - g_PlayerY) < 38;
     const char *horizontal = dx < -28 ? "왼쪽" : dx > 28 ? "오른쪽" : "";
     const char *vertical = dy < -28 ? "아래" : dy > 28 ? "위" : "";
     char line[128];
@@ -509,7 +509,7 @@ void DrawModalHud()
                       y,
                       904,
                       41,
-                      i == tracked ? Color{.14f, .23f, .28f} : Color{.075f, .095f, .14f});
+                      i == tracked ? Color{.86f, .89f, .75f} : Color{.93f, .93f, .85f});
                 sprintf_s(line, "%d  %s", i + 1, ResidentDisplayName(i));
                 UiText(196, y + 5, line, textLight, 356);
                 UiText(580, y + 5, districtNames[residents[i].map], muted, 160);

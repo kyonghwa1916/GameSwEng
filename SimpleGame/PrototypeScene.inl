@@ -43,8 +43,14 @@ void AddWorldText(Actor &parent,
         name,
         [text, color](const Actor &self)
         {
-            const auto p = self.WorldPosition();
-            DrawText((p.x - g_PlayerX) / 640, (p.y - g_PlayerY) / 360, text(), color());
+            const auto p = self.Parent()->WorldPosition();
+            const auto offset = self.Position();
+            const float height = self.Parent()->Name().find("resident-home-") == 0 ? 1.98f
+                                 : self.Parent()->Name().find("building-") == 0
+                                     ? 2.7f
+                                     : offset.y / 100 + .63f;
+            const auto screen = g_StylizedRenderer.Project(p.x / 100, p.y / 100, height);
+            DrawText(screen[0] + offset.x / 640, screen[1], text(), color());
         }));
 
     actor->Position() = offset;

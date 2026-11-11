@@ -1,0 +1,599 @@
+{
+  "style": "original warm matte 2.5D",
+  "camera": "orthographic quarter view",
+  "character_head_ratio": 3.3,
+  "metallic": 0,
+  "roughness": 0.88,
+  "local_ao_rays": 6,
+  "models": [
+    {
+      "name": "player",
+      "triangles": 4340,
+      "parts": [
+        "player/shoe",
+        "player/trouser leg",
+        "player/shoe.001",
+        "player/trouser leg.001",
+        "player/waist",
+        "player/shirt body",
+        "player/neck",
+        "player/sleeve",
+        "player/forearm",
+        "player/hand",
+        "player/sleeve.001",
+        "player/forearm.001",
+        "player/hand.001",
+        "player/head",
+        "player/ear",
+        "player/eye",
+        "player/eyebrow",
+        "player/ear.001",
+        "player/eye.001",
+        "player/eyebrow.001",
+        "player/nose",
+        "player/small smile",
+        "player/hair cap",
+        "player/swept fringe",
+        "player/swept fringe.001",
+        "player/swept fringe.002",
+        "player/swept fringe.003",
+        "player/work apron",
+        "player/apron strap",
+        "player/apron strap.001",
+        "player/apron pocket"
+      ]
+    },
+    {
+      "name": "npc0",
+      "triangles": 4556,
+      "parts": [
+        "npc0/shoe",
+        "npc0/trouser leg",
+        "npc0/shoe.001",
+        "npc0/trouser leg.001",
+        "npc0/waist",
+        "npc0/shirt body",
+        "npc0/neck",
+        "npc0/sleeve",
+        "npc0/forearm",
+        "npc0/hand",
+        "npc0/sleeve.001",
+        "npc0/forearm.001",
+        "npc0/hand.001",
+        "npc0/head",
+        "npc0/ear",
+        "npc0/eye",
+        "npc0/eyebrow",
+        "npc0/ear.001",
+        "npc0/eye.001",
+        "npc0/eyebrow.001",
+        "npc0/nose",
+        "npc0/small smile",
+        "npc0/hair cap",
+        "npc0/swept fringe",
+        "npc0/swept fringe.001",
+        "npc0/swept fringe.002",
+        "npc0/swept fringe.003",
+        "npc0/temple grey",
+        "npc0/temple grey.001",
+        "npc0/work apron",
+        "npc0/apron strap",
+        "npc0/apron strap.001",
+        "npc0/apron pocket"
+      ]
+    },
+    {
+      "name": "npc1",
+      "triangles": 4124,
+      "parts": [
+        "npc1/shoe",
+        "npc1/trouser leg",
+        "npc1/shoe.001",
+        "npc1/trouser leg.001",
+        "npc1/waist",
+        "npc1/shirt body",
+        "npc1/neck",
+        "npc1/sleeve",
+        "npc1/forearm",
+        "npc1/hand",
+        "npc1/sleeve.001",
+        "npc1/forearm.001",
+        "npc1/hand.001",
+        "npc1/head",
+        "npc1/ear",
+        "npc1/eye",
+        "npc1/eyebrow",
+        "npc1/ear.001",
+        "npc1/eye.001",
+        "npc1/eyebrow.001",
+        "npc1/nose",
+        "npc1/small smile",
+        "npc1/hair cap",
+        "npc1/swept fringe",
+        "npc1/swept fringe.001",
+        "npc1/swept fringe.002",
+        "npc1/swept fringe.003",
+        "npc1/folded collar",
+        "npc1/folded collar.001"
+      ]
+    },
+    {
+      "name": "npc2",
+      "triangles": 4508,
+      "parts": [
+        "npc2/shoe",
+        "npc2/trouser leg",
+        "npc2/shoe.001",
+        "npc2/trouser leg.001",
+        "npc2/waist",
+        "npc2/shirt body",
+        "npc2/neck",
+        "npc2/sleeve",
+        "npc2/forearm",
+        "npc2/hand",
+        "npc2/sleeve.001",
+        "npc2/forearm.001",
+        "npc2/hand.001",
+        "npc2/head",
+        "npc2/ear",
+        "npc2/eye",
+        "npc2/eyebrow",
+        "npc2/ear.001",
+        "npc2/eye.001",
+        "npc2/eyebrow.001",
+        "npc2/nose",
+        "npc2/small smile",
+        "npc2/hair cap",
+        "npc2/swept fringe",
+        "npc2/swept fringe.001",
+        "npc2/swept fringe.002",
+        "npc2/swept fringe.003",
+        "npc2/tied hair",
+        "npc2/work apron",
+        "npc2/apron strap",
+        "npc2/apron strap.001",
+        "npc2/apron pocket"
+      ]
+    },
+    {
+      "name": "npc3",
+      "triangles": 4508,
+      "parts": [
+        "npc3/shoe",
+        "npc3/trouser leg",
+        "npc3/shoe.001",
+        "npc3/trouser leg.001",
+        "npc3/waist",
+        "npc3/shirt body",
+        "npc3/neck",
+        "npc3/sleeve",
+        "npc3/forearm",
+        "npc3/hand",
+        "npc3/sleeve.001",
+        "npc3/forearm.001",
+        "npc3/hand.001",
+        "npc3/head",
+        "npc3/ear",
+        "npc3/eye",
+        "npc3/eyebrow",
+        "npc3/ear.001",
+        "npc3/eye.001",
+        "npc3/eyebrow.001",
+        "npc3/nose",
+        "npc3/small smile",
+        "npc3/hair cap",
+        "npc3/swept fringe",
+        "npc3/swept fringe.001",
+        "npc3/swept fringe.002",
+        "npc3/swept fringe.003",
+        "npc3/tied hair",
+        "npc3/work apron",
+        "npc3/apron strap",
+        "npc3/apron strap.001",
+        "npc3/apron pocket"
+      ]
+    },
+    {
+      "name": "npc4",
+      "triangles": 4420,
+      "parts": [
+        "npc4/shoe",
+        "npc4/trouser leg",
+        "npc4/shoe.001",
+        "npc4/trouser leg.001",
+        "npc4/waist",
+        "npc4/shirt body",
+        "npc4/neck",
+        "npc4/sleeve",
+        "npc4/forearm",
+        "npc4/hand",
+        "npc4/sleeve.001",
+        "npc4/forearm.001",
+        "npc4/hand.001",
+        "npc4/head",
+        "npc4/ear",
+        "npc4/eye",
+        "npc4/eyebrow",
+        "npc4/ear.001",
+        "npc4/eye.001",
+        "npc4/eyebrow.001",
+        "npc4/nose",
+        "npc4/small smile",
+        "npc4/hair cap",
+        "npc4/swept fringe",
+        "npc4/swept fringe.001",
+        "npc4/swept fringe.002",
+        "npc4/swept fringe.003",
+        "npc4/folded collar",
+        "npc4/folded collar.001",
+        "npc4/work cap",
+        "npc4/cap brim"
+      ]
+    },
+    {
+      "name": "npc5",
+      "triangles": 4124,
+      "parts": [
+        "npc5/shoe",
+        "npc5/trouser leg",
+        "npc5/shoe.001",
+        "npc5/trouser leg.001",
+        "npc5/waist",
+        "npc5/shirt body",
+        "npc5/neck",
+        "npc5/sleeve",
+        "npc5/forearm",
+        "npc5/hand",
+        "npc5/sleeve.001",
+        "npc5/forearm.001",
+        "npc5/hand.001",
+        "npc5/head",
+        "npc5/ear",
+        "npc5/eye",
+        "npc5/eyebrow",
+        "npc5/ear.001",
+        "npc5/eye.001",
+        "npc5/eyebrow.001",
+        "npc5/nose",
+        "npc5/small smile",
+        "npc5/hair cap",
+        "npc5/swept fringe",
+        "npc5/swept fringe.001",
+        "npc5/swept fringe.002",
+        "npc5/swept fringe.003",
+        "npc5/folded collar",
+        "npc5/folded collar.001"
+      ]
+    },
+    {
+      "name": "npc6",
+      "triangles": 4724,
+      "parts": [
+        "npc6/shoe",
+        "npc6/trouser leg",
+        "npc6/shoe.001",
+        "npc6/trouser leg.001",
+        "npc6/waist",
+        "npc6/shirt body",
+        "npc6/neck",
+        "npc6/sleeve",
+        "npc6/forearm",
+        "npc6/hand",
+        "npc6/sleeve.001",
+        "npc6/forearm.001",
+        "npc6/hand.001",
+        "npc6/head",
+        "npc6/ear",
+        "npc6/eye",
+        "npc6/eyebrow",
+        "npc6/ear.001",
+        "npc6/eye.001",
+        "npc6/eyebrow.001",
+        "npc6/nose",
+        "npc6/small smile",
+        "npc6/hair cap",
+        "npc6/swept fringe",
+        "npc6/swept fringe.001",
+        "npc6/swept fringe.002",
+        "npc6/swept fringe.003",
+        "npc6/tied hair",
+        "npc6/temple grey",
+        "npc6/temple grey.001",
+        "npc6/work apron",
+        "npc6/apron strap",
+        "npc6/apron strap.001",
+        "npc6/apron pocket"
+      ]
+    },
+    {
+      "name": "ground",
+      "triangles": 216,
+      "parts": [
+        "ground/soil island",
+        "ground/turf"
+      ]
+    },
+    {
+      "name": "path",
+      "triangles": 108,
+      "parts": [
+        "path/gravel"
+      ]
+    },
+    {
+      "name": "grass_patch",
+      "triangles": 16,
+      "parts": [
+        "grass_patch/meadow pigment"
+      ]
+    },
+    {
+      "name": "tree",
+      "triangles": 1664,
+      "parts": [
+        "tree/trunk",
+        "tree/branch",
+        "tree/branch.001",
+        "tree/branch.002",
+        "tree/crown",
+        "tree/crown.001",
+        "tree/crown.002",
+        "tree/crown.003"
+      ]
+    },
+    {
+      "name": "bush",
+      "triangles": 504,
+      "parts": [
+        "bush/leaf mound",
+        "bush/leaf mound.001",
+        "bush/leaf mound.002"
+      ]
+    },
+    {
+      "name": "rock",
+      "triangles": 112,
+      "parts": [
+        "rock/rounded stone"
+      ]
+    },
+    {
+      "name": "flowers",
+      "triangles": 2508,
+      "parts": [
+        "flowers/stem",
+        "flowers/petal",
+        "flowers/petal.001",
+        "flowers/petal.002",
+        "flowers/petal.003",
+        "flowers/petal.004",
+        "flowers/pollen",
+        "flowers/stem.001",
+        "flowers/petal.005",
+        "flowers/petal.006",
+        "flowers/petal.007",
+        "flowers/petal.008",
+        "flowers/petal.009",
+        "flowers/pollen.001",
+        "flowers/stem.002",
+        "flowers/petal.010",
+        "flowers/petal.011",
+        "flowers/petal.012",
+        "flowers/petal.013",
+        "flowers/petal.014",
+        "flowers/pollen.002"
+      ]
+    },
+    {
+      "name": "house",
+      "triangles": 1976,
+      "parts": [
+        "house/foundation",
+        "house/limewash",
+        "house/front timber",
+        "house/corner post",
+        "house/corner post.001",
+        "house/gable roof",
+        "house/chimney",
+        "house/door",
+        "house/handle",
+        "house/frame",
+        "house/window",
+        "house/mullion",
+        "house/sill",
+        "house/frame.001",
+        "house/window.001",
+        "house/mullion.001",
+        "house/sill.001",
+        "house/doorstep"
+      ]
+    },
+    {
+      "name": "hall",
+      "triangles": 2360,
+      "parts": [
+        "hall/plinth",
+        "hall/main walls",
+        "hall/gable roof",
+        "hall/window frame",
+        "hall/window",
+        "hall/crossbar",
+        "hall/window frame.001",
+        "hall/window.001",
+        "hall/crossbar.001",
+        "hall/window frame.002",
+        "hall/window.002",
+        "hall/crossbar.002",
+        "hall/window frame.003",
+        "hall/window.003",
+        "hall/crossbar.003",
+        "hall/double door",
+        "hall/porch beam",
+        "hall/porch post",
+        "hall/porch post.001"
+      ]
+    },
+    {
+      "name": "shop",
+      "triangles": 1484,
+      "parts": [
+        "shop/wall",
+        "shop/base",
+        "shop/gable roof",
+        "shop/shop window",
+        "shop/window ledge",
+        "shop/awning stripe",
+        "shop/awning stripe.001",
+        "shop/awning stripe.002",
+        "shop/shop window.001",
+        "shop/window ledge.001",
+        "shop/awning stripe.003",
+        "shop/awning stripe.004",
+        "shop/awning stripe.005",
+        "shop/door"
+      ]
+    },
+    {
+      "name": "bench",
+      "triangles": 972,
+      "parts": [
+        "bench/leg",
+        "bench/back support",
+        "bench/leg.001",
+        "bench/back support.001",
+        "bench/seat plank",
+        "bench/seat plank.001",
+        "bench/seat plank.002",
+        "bench/back plank",
+        "bench/back plank.001"
+      ]
+    },
+    {
+      "name": "lamp",
+      "triangles": 492,
+      "parts": [
+        "lamp/post",
+        "lamp/lantern",
+        "lamp/cap"
+      ]
+    },
+    {
+      "name": "crate",
+      "triangles": 324,
+      "parts": [
+        "crate/box",
+        "crate/strap",
+        "crate/strap.001"
+      ]
+    },
+    {
+      "name": "sign",
+      "triangles": 432,
+      "parts": [
+        "sign/post",
+        "sign/post.001",
+        "sign/noticeboard",
+        "sign/paper"
+      ]
+    },
+    {
+      "name": "marker",
+      "triangles": 404,
+      "parts": [
+        "marker/round waystone",
+        "marker/travel sign",
+        "marker/inset"
+      ]
+    },
+    {
+      "name": "soil",
+      "triangles": 216,
+      "parts": [
+        "soil/raised bed",
+        "soil/earth"
+      ]
+    },
+    {
+      "name": "soil_wet",
+      "triangles": 216,
+      "parts": [
+        "soil_wet/raised bed",
+        "soil_wet/earth"
+      ]
+    },
+    {
+      "name": "sprout",
+      "triangles": 560,
+      "parts": [
+        "sprout/broad leaf",
+        "sprout/broad leaf.001",
+        "sprout/broad leaf.002",
+        "sprout/broad leaf.003",
+        "sprout/broad leaf.004"
+      ]
+    },
+    {
+      "name": "radish",
+      "triangles": 728,
+      "parts": [
+        "radish/crop",
+        "radish/broad leaf",
+        "radish/broad leaf.001",
+        "radish/broad leaf.002",
+        "radish/broad leaf.003",
+        "radish/broad leaf.004"
+      ]
+    },
+    {
+      "name": "squash",
+      "triangles": 728,
+      "parts": [
+        "squash/crop",
+        "squash/broad leaf",
+        "squash/broad leaf.001",
+        "squash/broad leaf.002",
+        "squash/broad leaf.003",
+        "squash/broad leaf.004"
+      ]
+    },
+    {
+      "name": "grain",
+      "triangles": 2172,
+      "parts": [
+        "grain/stalk",
+        "grain/ear",
+        "grain/ear.001",
+        "grain/ear.002",
+        "grain/ear.003",
+        "grain/stalk.001",
+        "grain/ear.004",
+        "grain/ear.005",
+        "grain/ear.006",
+        "grain/ear.007",
+        "grain/stalk.002",
+        "grain/ear.008",
+        "grain/ear.009",
+        "grain/ear.010",
+        "grain/ear.011"
+      ]
+    },
+    {
+      "name": "water",
+      "triangles": 108,
+      "parts": [
+        "water/quiet water"
+      ]
+    },
+    {
+      "name": "clock",
+      "triangles": 708,
+      "parts": [
+        "clock/post",
+        "clock/clock housing",
+        "clock/dial",
+        "clock/hour hand",
+        "clock/minute hand"
+      ]
+    }
+  ]
+}

@@ -169,6 +169,8 @@
     <ClInclude Include="LifeGameplay.inl" />
     <ClInclude Include="LifeUi.inl" />
     <ClInclude Include="ResidentRoutines.inl" />
+    <ClInclude Include="StylizedRenderer.h" />
+    <ClInclude Include="StylizedVillage.inl" />
     <ClInclude Include="WorldMonitoring.inl" />
     <ClInclude Include="PrototypeScene.inl" />
     <ClInclude Include="Renderer.h" />
@@ -185,6 +187,7 @@
     <ClCompile Include="MeshCache.cpp" />
     <ClCompile Include="WorldMonitor.cpp" />
     <ClCompile Include="LifeSimulation.cpp" />
+    <ClCompile Include="StylizedRenderer.cpp" />
     <ClCompile Include="PrototypeMain.cpp" />
     <ClCompile Include="stdafx.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
