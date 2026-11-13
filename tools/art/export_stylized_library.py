@@ -44,7 +44,7 @@ def export_assets(models, PACK):
             out.write(struct.pack('<I',len(values)//11));out.write(struct.pack('<%sf'%len(values),*values))
             catalog.append({'name':name,'triangles':len(values)//33,'parts':[o.name for o in objects]})
             print('EXPORTED',name,len(values)//33,flush=True)
-    
+
     return catalog
 
 if __name__ == '__main__':
