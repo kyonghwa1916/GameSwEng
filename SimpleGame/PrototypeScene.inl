@@ -355,8 +355,9 @@ void InitializeScene()
                                                        {},
                                                        [map](Actor &self, float)
                                                        {
-                                                           self.visible = district == map;
+                                                           self.visible = true;
                                                        })));
+        region.Position() = game::RegionOrigin(map);
         CreateDistrictActors(region, map);
 
         const Color coats[] = {{.17f, .35f, .58f},
@@ -487,10 +488,10 @@ void InitializeScene()
             [q, lastStep = static_cast<const QuestStep *>(nullptr)](Actor &self, float) mutable
             {
                 const auto *step = CurrentStep(q);
-                self.visible = step && step->map == district && step->npc < 0;
+                self.visible = step && step->npc < 0;
                 if (step && step != lastStep)
                 {
-                    self.SetWorldPosition({step->x, step->y});
+                    self.SetWorldPosition(game::WorldPoint(step->map, {step->x, step->y}));
                 }
                 lastStep = step;
             });

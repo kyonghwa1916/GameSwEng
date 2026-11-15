@@ -518,7 +518,7 @@ void QuestInteract()
     if (warp >= 0)
     {
         const int dest[] = {1, 4, 3, 2};
-        Travel(district == 0 ? dest[warp] : 0);
+        sprintf_s(notice, "%s 방향입니다. 연결된 길을 따라 걸어가세요.", districtNames[dest[warp]]);
 
         return;
     }

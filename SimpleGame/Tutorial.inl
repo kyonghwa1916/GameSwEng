@@ -127,7 +127,7 @@ const std::vector<StoryLine> tutorialScenes[] = {
       StoryTone::Dialogue},
      {"첫 부탁을 마쳤습니다",
       "경험치 30과 화폐 10을 받았습니다. 함께한 행동이 관계 기록에도 남습니다.",
-      "서쪽 파란 발판 위에서 스페이스를 눌러 생활거리로 이동하세요.",
+      "서쪽 이정표에서 길을 확인하고, 길을 따라 생활거리까지 걸어가세요.",
       StoryTone::Guide}},
     {},
     {{"한유리",
@@ -166,7 +166,7 @@ const char *tutorialGoals[] = {"체험살이 안내장 읽기",
                                "윤서진에게 밭 상태 질문",
                                "벤치에서 공동밭 일지 챙기기",
                                "강도윤에게 일지 반납",
-                               "서쪽 발판에서 생활거리로 이동",
+                               "서쪽 이정표에서 생활거리 길 확인",
                                "상회 주인 한유리 만나기"};
 
 game::Vector2 TutorialPosition()
@@ -253,13 +253,13 @@ void TutorialInteract()
     {
         if (district == 0 && StandingWarp() == 0)
         {
-            Travel(1);
             tutorialStage = 7;
+            sprintf_s(notice,"서쪽 길이 생활거리로 이어집니다. 이정표 너머로 계속 걸어가세요.");
             SaveWorld();
         }
         else
         {
-            sprintf_s(notice, "서쪽 파란 발판에서 생활거리로 이동하세요.");
+            sprintf_s(notice, "서쪽 이정표에서 생활거리로 이어지는 길을 확인하세요.");
         }
 
         return;

@@ -5,6 +5,8 @@
 #include <vector>
 #include <map>
 #include <functional>
+#include <chrono>
+#include "WorldLayout.h"
 
 namespace game
 {
@@ -31,6 +33,16 @@ class StylizedRenderer
                 bool rain);
     std::array<float, 2> Project(float x, float y, float z) const;
 
+    void ScrollZoom(double steps)
+    {
+        zoom_.Scroll(steps);
+    }
+
+    const CameraZoom &ZoomState() const
+    {
+        return zoom_;
+    }
+
   private:
     struct Mesh
     {
@@ -43,5 +55,7 @@ class StylizedRenderer
            depthBuffer_ = 0;
     std::array<float, 16> camera_{};
     std::function<void()> drawCounter_;
+    CameraZoom zoom_;
+    std::chrono::steady_clock::time_point previousRender_{};
 };
 } // namespace game

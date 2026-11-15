@@ -8,6 +8,10 @@
 
 namespace game
 {
+constexpr float CameraZoom::Default;
+constexpr float CameraZoom::Minimum;
+constexpr float CameraZoom::Maximum;
+
 namespace
 {
 using Matrix = std::array<float, 16>;
@@ -341,9 +345,18 @@ void StylizedRenderer::Render(const std::vector<ArtInstance> &instances,
                               float hour,
                               bool rain)
 {
-    const V focus{focusX * .62f, focusY * .62f, .35f};
-    camera_ = Multiply(Ortho(8.0f, 4.5f, .1f, 60), Look({focus.x + 7, focus.y - 10, 14}, focus));
-    const Matrix light = Multiply(Ortho(10, 10, .1f, 50), Look({-8, -10, 16}, {0, 0, 0}));
+    const auto now = std::chrono::steady_clock::now();
+    if (previousRender_.time_since_epoch().count())
+    {
+        zoom_.Update((std::min)(.25f, std::chrono::duration<float>(now - previousRender_).count()));
+    }
+    previousRender_ = now;
+    const V focus{focusX, focusY, .35f};
+    camera_ = Multiply(Ortho(8.0f / zoom_.current, 4.5f / zoom_.current, .1f, 60),
+                       Look({focus.x + 7, focus.y - 10, 14}, focus));
+    // The shadow volume follows the camera through the continuous world.
+    const Matrix light = Multiply(Ortho(16, 16, .1f, 65),
+                                  Look({focus.x - 8, focus.y - 10, 20}, {focus.x, focus.y, 0}));
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
     glDisable(GL_BLEND);
@@ -356,6 +369,11 @@ void StylizedRenderer::Render(const std::vector<ArtInstance> &instances,
         glUniformMatrix4fv(glGetUniformLocation(program, "u_Light"), 1, GL_FALSE, light.data());
         for (const auto &i : instances)
         {
+            const float radius = program == depthProgram_ ? 19.f : 13.f / zoom_.current + 4.f;
+            if (std::hypot(i.x - focus.x, i.y - focus.y) > radius)
+            {
+                continue;
+            }
             auto found = meshes_.find(i.mesh);
             if (found == meshes_.end())
             {

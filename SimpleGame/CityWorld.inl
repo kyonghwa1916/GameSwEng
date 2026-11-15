@@ -225,7 +225,7 @@ bool SaveWorld(bool announce = false)
         return false;
     }
 
-    f << "ONEMONTH1\n"
+    f << "ONEMONTH2\n"
       << district << ' ' << g_PlayerX << ' ' << g_PlayerY << ' ' << level << ' ' << experience
       << ' ' << coins << ' ' << weapon << ' ' << ending << ' ' << tracked << '\n';
 
@@ -326,7 +326,8 @@ bool LoadWorld()
     float x, y;
     Progress next[7];
 
-    if (!(f >> tag) || tag != "ONEMONTH1" || !(f >> m >> x >> y >> l >> xp >> c >> w >> e >> t))
+    if (!(f >> tag) || (tag != "ONEMONTH1" && tag != "ONEMONTH2") ||
+        !(f >> m >> x >> y >> l >> xp >> c >> w >> e >> t))
     {
         sprintf_s(notice, "한 달 살기를 시작합니다. 이전 이야기의 저장은 별도 파일로 보존됩니다.");
 
@@ -367,7 +368,8 @@ bool LoadWorld()
 
     if (m < 0 || m > 4 || l < 1 || l > 10000 || xp < 0 || xp >= l * 60 || c < 0 || w < 0 || w > 3 ||
         e < 0 || e > 2 || t < 0 || t > 6 || !std::isfinite(x) || !std::isfinite(y) ||
-        std::fabs(x) > 570 || std::fabs(y) > 430)
+        (tag == "ONEMONTH1" ? (std::fabs(x) > 570 || std::fabs(y) > 430)
+                            : !game::InsideWorld({x, y})))
     {
         sprintf_s(notice, "저장된 값이 올바르지 않습니다.");
 
@@ -404,6 +406,13 @@ bool LoadWorld()
     }
 
     // Parsing must finish before changing a single live game or modal field.
+    if (tag == "ONEMONTH1")
+    {
+        const auto migrated = game::WorldPoint(m, {x, y});
+        x = migrated.x;
+        y = migrated.y;
+    }
+    m = game::NeighborhoodAt({x, y});
     ClearQuestModal();
     g_Life = std::move(nextLife);
     lastPublishedLifeMemory = g_Life.memorySequence;
@@ -452,25 +461,6 @@ bool LoadWorld()
     sprintf_s(notice, "불러왔습니다. 당신의 선택은 그대로 남아 있습니다.");
     ResetResidentRoutines();
     return true;
-}
-
-void Travel(int next)
-{
-    RefreshMonitoring(true);
-    const std::string description =
-        std::string(districtNames[district]) + " → " + districtNames[next];
-    district = next;
-    g_WorldMonitor.Record(game::WorldEventType::Travel, next, description, "player");
-    g_PlayerX = 0;
-    g_PlayerY = 0;
-
-    for (int i = 0; i < 3; ++i)
-    {
-        enemyHp[i] = 50;
-        respawn[i] = 0;
-    }
-
-    sprintf_s(notice, "%s 도착. 의뢰 일지에서 목적지를 확인하세요.", districtNames[next]);
 }
 
 bool Near(float x, float y, float range = 65)
@@ -536,32 +526,6 @@ bool CurrentNavigation(NavigationGoal &goal)
                      : ActorPosition("quest-object-" + std::to_string(tracked), {step->x, step->y});
         goal.label = GoalText(tracked);
     }
-    if (goal.map != district)
-    {
-        int station = 0;
-        if (district == 0)
-        {
-            const int stations[] = {0, 0, 3, 2, 1};
-            station = stations[goal.map];
-        }
-        else
-        {
-            float best = 100000;
-            for (int i = 0; i < 4; ++i)
-            {
-                const float distance = std::hypot(g_PlayerX - warpX[i], g_PlayerY - warpY[i]);
-                if (distance < best)
-                {
-                    best = distance;
-                    station = i;
-                }
-            }
-        }
-        goal.position =
-            ActorPosition("warp-" + std::to_string(station), {warpX[station], warpY[station]});
-        goal.label =
-            district == 0 ? "목적 지역으로 가는 파란 발판" : "시계광장으로 돌아가는 파란 발판";
-    }
     return true;
 }
 
@@ -597,8 +561,12 @@ void TickWorld(float dt)
 
     if (len > 0)
     {
-        const float nextX = (std::max)(-570.f, (std::min)(570.f, g_PlayerX + dx / len * 210 * dt));
-        const float nextY = (std::max)(-430.f, (std::min)(430.f, g_PlayerY + dy / len * 210 * dt));
+        const float nextX =
+            (std::max)(-game::WorldLimitX,
+                       (std::min)(game::WorldLimitX, g_PlayerX + dx / len * 210 * dt));
+        const float nextY =
+            (std::max)(-game::WorldLimitY,
+                       (std::min)(game::WorldLimitY, g_PlayerY + dy / len * 210 * dt));
         // Resolve each axis from the previous position. Entering a building from
         // its north/side must not teleport the player to the south edge.
         if (!g_Scene.BlockingAt({nextX, g_PlayerY}))
@@ -608,6 +576,16 @@ void TickWorld(float dt)
         if (!g_Scene.BlockingAt({g_PlayerX, nextY}))
         {
             g_PlayerY = nextY;
+        }
+        const int neighborhood = game::NeighborhoodAt({g_PlayerX, g_PlayerY});
+        if (neighborhood != district)
+        {
+            district = neighborhood;
+            g_WorldMonitor.Record(game::WorldEventType::Travel,
+                                  district,
+                                  std::string("길을 따라 ") + districtNames[district] +
+                                      "에 들어왔습니다.",
+                                  "player");
         }
     }
 }

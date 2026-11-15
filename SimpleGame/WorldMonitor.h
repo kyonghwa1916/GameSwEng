@@ -70,6 +70,7 @@ struct MonitorSnapshot
     bool journalOpen = false, modalOpen = false, resetPending = false;
     bool helpOpen = false, exitPending = false, hasNavigation = false;
     int timeScale = 1;
+    float cameraZoom = 1.5f, cameraTargetZoom = 1.5f;
     std::string lifeJson = "{}";
     bool socialMode = false;
     int destinationTown = 0;

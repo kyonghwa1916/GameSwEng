@@ -41,6 +41,8 @@ void RefreshMonitoring(bool force)
     snapshot.lifeJson = g_Life.ToJson();
     snapshot.socialMode = true;
     snapshot.timeScale = lifeTimeScale;
+    snapshot.cameraZoom = g_StylizedRenderer.ZoomState().current;
+    snapshot.cameraTargetZoom = g_StylizedRenderer.ZoomState().target;
     snapshot.playerLevel = level;
     snapshot.playerExperience = experience;
     snapshot.playerCoins = coins;
@@ -181,7 +183,7 @@ void RefreshMonitoring(bool force)
         town.id = map;
         town.name = districtNames[map];
         town.disposition = dispositions[map];
-        town.loaded = map == district;
+        town.loaded = true;
         town.monsterCount = g_ObservedMonsters[map];
         town.monsterCapacity = town.monsterCount >= 0 ? 3 : -1;
         town.observedAt = g_TownObservationTime[map];
@@ -197,14 +199,16 @@ void RefreshMonitoring(bool force)
             npc.name = ResidentDisplayName(i);
             npc.personId = g_Life.PersonId(i);
             npc.homeAddress = residentHomes[i].address;
-            const auto porch = ResidentPorch(i);
+            const auto porch = game::WorldPoint(residents[i].map, ResidentPorch(i));
             npc.homeX = porch.x;
             npc.homeY = porch.y;
             npc.activity = ResidentActivity(i);
             npc.moving = npcWalking[i];
             npc.atHome = residentRoutines[i].atHome;
-            npc.destinationX = residentRoutines[i].destination.x;
-            npc.destinationY = residentRoutines[i].destination.y;
+            const auto destination =
+                game::WorldPoint(residents[i].map, residentRoutines[i].destination);
+            npc.destinationX = destination.x;
+            npc.destinationY = destination.y;
             npc.age = g_Life.ResidentAge(i);
             npc.generation = g_Life.residents[i].generation;
             npc.alive = 1;
@@ -225,7 +229,9 @@ void RefreshMonitoring(bool force)
             const game::Actor *actor = g_Scene.Find(residents[i].name);
             npc.actorPresent = actor != nullptr;
             npc.enabled = actor && actor->IsActive();
-            npc.visible = actor && actor->IsVisible();
+            const auto screen = g_StylizedRenderer.Project(position.x / 100, position.y / 100, .5f);
+            npc.visible = actor && actor->IsVisible() && std::abs(screen[0]) < 1.1f &&
+                          std::abs(screen[1]) < 1.2f;
             npc.questStage = progress[i].stage;
             npc.questTitle = questTitles[i];
             npc.questGoal = GoalText(i);

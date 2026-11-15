@@ -64,11 +64,15 @@ def box(name,p,s,m,bevel=.035,bone=0):
     o=bpy.context.object; o.scale=s
     bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
     if bevel:
-        b=o.modifiers.new('soft crafted edges','BEVEL'); b.width=bevel; b.segments=2
+        is_character=current=='player' or current.startswith('npc')
+        b=o.modifiers.new('soft crafted edges','BEVEL'); b.width=bevel; b.segments=5 if is_character else 2
+        if is_character and min(s)>.045:
+            sub=o.modifiers.new('soft SD silhouette','SUBSURF');sub.levels=1;sub.render_levels=1
         n=o.modifiers.new('weighted soft normals','WEIGHTED_NORMAL'); n.keep_sharp=True
     return finish(o,name,m,bone)
 def ball(name,p,s,m,bone=0,segments=12):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=segments,ring_count=8,radius=1,location=p)
+    is_character=current=='player' or current.startswith('npc')
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=max(32,segments) if is_character else segments,ring_count=16 if is_character else 8,radius=1,location=p)
     o=bpy.context.object; o.scale=s
     bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
     return finish(o,name,m,bone)
@@ -118,14 +122,14 @@ def character(i):
     box('small smile',(0,-.146,.777),(.027,.008,.005),hair,.002,5)
     # A continuous hemispherical cap and simple swept fringe, separate reusable hair module.
     verts=[];faces=[]
-    for row in range(7):
-        theta=(row/6)*1.65
-        for col in range(20):
-            a=col/20*math.tau
+    for row in range(11):
+        theta=(row/10)*1.65
+        for col in range(40):
+            a=col/40*math.tau
             verts.append((.169*math.sin(theta)*math.cos(a),.007+.151*math.sin(theta)*math.sin(a),.85+.15*math.cos(theta)))
-    for row in range(6):
-        for col in range(20):
-            n=row*20+col;q=row*20+(col+1)%20;faces.append((n,q,q+20,n+20))
+    for row in range(10):
+        for col in range(40):
+            n=row*40+col;q=row*40+(col+1)%40;faces.append((n,q,q+40,n+40))
     mesh=bpy.data.meshes.new('hair cap');mesh.from_pydata(verts,[],faces);mesh.update()
     editable=bmesh.new();editable.from_mesh(mesh)
     bmesh.ops.remove_doubles(editable,verts=list(editable.verts),dist=.00001)
@@ -245,6 +249,9 @@ box('clock housing',(0,0,1.78),(.55,.22,.57),cream,.065)
 box('dial',(0,-.13,1.8),(.40,.018,.41),white,.04)
 box('hour hand',(.045,-.15,1.8),(.12,.025,.022),wood,.006)
 box('minute hand',(0,-.15,1.9),(.022,.025,.20),wood,.006)
+begin('boundary_fence')
+for x in [-1,1]:cylinder('fence post',(x,0,.34),.055,.68,lightwood)
+for z in [.27,.51]:box('fence rail',(0,0,z),(2.03,.065,.085),wood,.022)
 
 # Save the true editable models, modular parts, material nodes and a reference camera.
 scene=bpy.context.scene

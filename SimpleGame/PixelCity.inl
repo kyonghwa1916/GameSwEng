@@ -400,7 +400,7 @@ void DrawInteractionHint()
 
         if (StandingWarp() >= 0)
         {
-            hint = "[스페이스] 워프스테이션으로 이동";
+            hint = "[스페이스] 연결된 길 방향 확인";
         }
 
         if (district == 0 && Near(kLifeFarm.x, kLifeFarm.y, 45))

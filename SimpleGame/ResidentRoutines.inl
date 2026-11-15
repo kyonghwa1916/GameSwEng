@@ -263,7 +263,7 @@ bool TryResidentHome()
 {
     for (int i = 0; i < 7; ++i)
     {
-        const auto porch = ResidentPorch(i);
+        const auto porch = game::WorldPoint(residents[i].map, ResidentPorch(i));
         if (residents[i].map == district && Near(porch.x, porch.y, 60))
         {
             ShowLifeMessage(g_Life.ResidentName(i) + "의 집 · " + ResidentActivity(i) +

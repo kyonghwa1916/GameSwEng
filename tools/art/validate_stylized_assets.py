@@ -18,7 +18,7 @@ for _ in range(integer()):
     assert all(all(0<=c<=1 for c in v[6:10]) for v in vertices),('color/AO',name)
     models[name]=vertices
 assert at==len(data)
-required={'player',*[f'npc{i}' for i in range(7)],'house','hall','shop','tree','bush','rock','flowers','radish','squash','grain','bench','lamp','marker'}
+required={'player',*[f'npc{i}' for i in range(7)],'house','hall','shop','tree','bush','rock','flowers','radish','squash','grain','bench','lamp','marker','boundary_fence'}
 assert required<=models.keys()
 player=models['player'];head=[v for v in player if v[10]==5]
 height=max(v[2] for v in player)-min(v[2] for v in player)
@@ -27,12 +27,38 @@ ratio=height/head_height
 assert 3.0<=ratio<=3.5,ratio
 for name in ['player',*[f'npc{i}' for i in range(7)]]:
     assert set(v[10] for v in models[name])=={0,1,2,3,4,5},name
-    assert len(models[name])//3<10000,name
+    assert len(models[name])//3<40000,name
 assert (root/'Art/StylizedVillage/village_library.blend').is_file()
 print(f'PASS: {len(models)} meshes, valid finite normals/material/AO, all 8 modular characters, measured player ratio {ratio:.2f} heads, editable Blender source')
 
 # Optional verification of the actual executable resource after compilation.
 import sys
+if '--compare-previous' in sys.argv:
+    import subprocess
+    baseline=subprocess.run(['git','-c','safe.directory='+root.as_posix(),'show','6247584:SimpleGame/Art/village.meshpack'],cwd=root,capture_output=True,check=True).stdout
+    cursor=12;original={}
+    up=(-7*13.65,10*13.65,149)
+    def bounds(vertices):
+        low=[float('inf')]*4;high=[-float('inf')]*4
+        for v in vertices:
+            coords=(*v[:3],sum(v[k]*up[k] for k in range(3)))
+            for k in range(4):low[k]=min(low[k],coords[k]);high[k]=max(high[k],coords[k])
+        return [high[k]-low[k] for k in range(4)]
+    for _ in range(struct.unpack_from('<I',baseline,8)[0]):
+        size=struct.unpack_from('<I',baseline,cursor)[0];cursor+=4
+        name=baseline[cursor:cursor+size].decode();cursor+=size
+        count=struct.unpack_from('<I',baseline,cursor)[0];cursor+=4
+        if name=='player' or name.startswith('npc'):
+            original[name]=bounds(struct.iter_unpack('<11f',memoryview(baseline)[cursor:cursor+count*44]))
+        cursor+=count*44
+    ratios=[]
+    for name,before in original.items():
+        after=bounds(models[name])
+        assert all(.98<=after[k]/before[k]<=1.02 for k in range(3)),('Model size changed',name)
+        screen_ratio=after[3]/before[3]*1.5
+        assert 1.45<=screen_ratio<=1.55,(name,screen_ratio)
+        ratios.append(round(screen_ratio,3))
+    print(f'PASS: all 8 character bounds preserved within 2%; measured screen-length ratios at default camera: {ratios}')
 if '--verify-exe' in sys.argv:
     import ctypes
     k=ctypes.WinDLL('kernel32',use_last_error=True)

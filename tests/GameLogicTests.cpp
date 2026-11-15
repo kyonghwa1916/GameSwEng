@@ -50,19 +50,18 @@ void ReadTutorial()
 
 void Visit(int map, float x, float y)
 {
-    if (district != map)
-    {
-        Travel(map);
-    }
-    g_PlayerX = x;
-    g_PlayerY = y;
+    district = map; // Test fixture only; production movement never teleports.
+    const auto world = game::WorldPoint(map, {x, y});
+    g_PlayerX = world.x;
+    g_PlayerY = world.y;
     g_Scene.Update(0);
 }
 
 void SelectQuestAtNpc(int q, int npc)
 {
     const auto p = ActorPosition(residents[npc].name, {residents[npc].x, residents[npc].y});
-    Visit(residents[npc].map, p.x, p.y);
+    const auto origin = game::RegionOrigin(residents[npc].map);
+    Visit(residents[npc].map, p.x - origin.x, p.y - origin.y);
     Press(' ');
     if (socialNpc >= 0)
     {
@@ -185,8 +184,11 @@ int main()
         Check(progress[0].items == 2, "Watch acquisition was not recorded");
         WalkTo(warpX[0], warpY[0]);
         Press(' ');
-        Check(tutorialStage == 7 && district == 1, "First warp did not reach Moonlight Street");
+        Check(tutorialStage == 7 && district == 0 && std::abs(g_PlayerX - warpX[0]) < 4,
+              "Wayfinding sign unexpectedly teleported or changed the world");
         WalkTo(TutorialX(), TutorialY());
+        Check(district == 1 && g_PlayerX < -1400,
+              "Could not walk continuously into the western neighborhood");
         Press(' ');
         ReadTutorial();
         Check(tutorialStage == 8 && tracked == 2, "First chapter did not finish");
@@ -393,9 +395,111 @@ int main()
         TickWorld(.1f);
         Check(g_Life.daySeconds > beforeCompleteClock,
               "Completing all requests stopped the living village clock");
-        std::printf("PASS: seven homes, collision-safe daily routines, pause and journal (%d "
-                    "checks total)\n",
-                    checks);
+        std::puts("PASS: seven homes, collision-safe daily routines, pause and journal");
+
+        ResetWorld();
+        tutorialStage = 8;
+        tutorialPage = -1;
+        WalkTo(-1400, 0);
+        Check(district == 1, "West lane did not enter the existing neighborhood");
+        WalkTo(0, 0);
+        WalkTo(1400, 0);
+        Check(district == 4, "East lane is not continuous");
+        WalkTo(0, 0);
+        WalkTo(0, 1200);
+        Check(district == 3, "North lane is not continuous");
+        WalkTo(0, 0);
+        WalkTo(0, -1200);
+        Check(district == 2, "South lane is not continuous");
+        for (int map = 0; map < 5; ++map)
+        {
+            const auto wall = game::WorldPoint(map, {-270, 200});
+            Check(g_Scene.BlockingAt(wall) != nullptr,
+                  "A connected neighborhood lost its building collision");
+            Check(g_Scene.Find("district-" + std::to_string(map))->IsVisible(),
+                  "Connected region was unloaded/hidden");
+        }
+        Visit(0, game::WorldLimitX, 0);
+        keys['d'] = true;
+        TickWorld(.05f);
+        keys['d'] = false;
+        Check(g_PlayerX == game::WorldLimitX, "East world boundary failed");
+        Visit(0, -game::WorldLimitX, 0);
+        keys['a'] = true;
+        TickWorld(.05f);
+        keys['a'] = false;
+        Check(g_PlayerX == -game::WorldLimitX, "West world boundary failed");
+        Visit(0, 0, game::WorldLimitY);
+        keys['w'] = true;
+        TickWorld(.05f);
+        keys['w'] = false;
+        Check(g_PlayerY == game::WorldLimitY, "North world boundary failed");
+        Visit(0, 0, -game::WorldLimitY);
+        keys['s'] = true;
+        TickWorld(.05f);
+        keys['s'] = false;
+        Check(g_PlayerY == -game::WorldLimitY, "South world boundary failed");
+        g_PlayerX = 2050;
+        g_PlayerY = 1750;
+        district = game::NeighborhoodAt({g_PlayerX, g_PlayerY});
+        Check(SaveWorld(), "Expanded world position failed to save");
+        g_PlayerX = g_PlayerY = 0;
+        Check(LoadWorld() && g_PlayerX == 2050 && g_PlayerY == 1750,
+              "Expanded world position failed to restore");
+        std::ifstream currentSave(SavePath().c_str());
+        const std::string saved((std::istreambuf_iterator<char>(currentSave)), {});
+        currentSave.close();
+        const auto secondLine = saved.find('\n', saved.find('\n') + 1);
+        std::ofstream legacy(SavePath().c_str());
+        legacy << "ONEMONTH1\n1 -160 80 " << level << ' ' << experience << ' ' << coins << ' '
+               << weapon << ' ' << ending << ' ' << tracked << '\n'
+               << saved.substr(secondLine + 1);
+        legacy.close();
+        Check(LoadWorld() && district == 1 && g_PlayerX == -1560 && g_PlayerY == 80,
+              "Legacy local-coordinate save migration failed");
+        Check(SaveWorld(), "Migrated world failed to save");
+        std::ifstream migrated(SavePath().c_str());
+        std::string saveTag;
+        migrated >> saveTag;
+        Check(saveTag == "ONEMONTH2",
+              "New world did not write the versioned global-coordinate save");
+        game::CameraZoom zoom;
+        Check(zoom.current == 1.5f && zoom.target == 1.5f, "Default camera does not magnify 1.5x");
+        zoom.Scroll(1);
+        Check(zoom.target > zoom.current && zoom.current == 1.5f,
+              "Wheel up must request smooth zoom in");
+        zoom.Update(.016f);
+        Check(zoom.current > 1.5f && zoom.current < zoom.target,
+              "Zoom jumped instead of smoothing");
+        zoom.Scroll(10000);
+        for (int i = 0; i < 120; ++i)
+        {
+            zoom.Update(1.f / 60);
+        }
+        Check(zoom.target == game::CameraZoom::Maximum &&
+                  std::abs(zoom.current - zoom.target) < .001f,
+              "Maximum zoom failed");
+        zoom.Scroll(-10000);
+        for (int i = 0; i < 120; ++i)
+        {
+            zoom.Update(1.f / 60);
+        }
+        Check(zoom.target == game::CameraZoom::Minimum &&
+                  std::abs(zoom.current - zoom.target) < .001f,
+              "Minimum zoom failed");
+        game::CameraZoom a, b;
+        a.Scroll(3);
+        b.Scroll(3);
+        a.Update(1);
+        for (int i = 0; i < 60; ++i)
+        {
+            b.Update(1.f / 60);
+        }
+        Check(std::abs(a.current - b.current) < .0001f, "Zoom smoothing depends on frame rate");
+        std::printf(
+            "PASS: continuous world, legacy saves, boundaries and smooth bounded camera (%d "
+            "checks total)\n",
+            checks);
         return 0;
     }
     catch (const std::exception &error)

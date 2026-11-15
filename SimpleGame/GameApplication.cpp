@@ -842,6 +842,11 @@ int RunGame(int argc, char **argv)
                                        }
                                    }
                                });
+    glfwSetScrollCallback(g_Window,
+                          [](GLFWwindow *, double, double vertical)
+                          {
+                              g_StylizedRenderer.ScrollZoom(vertical);
+                          });
     glfwSetWindowCloseCallback(g_Window,
                                [](GLFWwindow *window)
                                {

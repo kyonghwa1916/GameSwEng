@@ -170,6 +170,7 @@
     <ClInclude Include="LifeUi.inl" />
     <ClInclude Include="ResidentRoutines.inl" />
     <ClInclude Include="StylizedRenderer.h" />
+    <ClInclude Include="WorldLayout.h" />
     <ClInclude Include="StylizedVillage.inl" />
     <ClInclude Include="WorldMonitoring.inl" />
     <ClInclude Include="PrototypeScene.inl" />

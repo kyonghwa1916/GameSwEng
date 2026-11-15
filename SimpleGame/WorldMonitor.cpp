@@ -861,6 +861,12 @@ void WorldMonitor::Publish(const MonitorSnapshot &snapshot)
         << ",\"epoch\":" << data.epoch << ",\"sequence\":" << ++data.sequence
         << ",\"timestamp\":" << Quote(Timestamp()) << ",\"elapsedSeconds\":" << elapsed
         << ",\"currentTownId\":" << snapshot.currentTown << ",\"life\":" << snapshot.lifeJson
+        << ",\"camera\":{\"zoom\":" << JsonNumber(snapshot.cameraZoom)
+        << ",\"targetZoom\":" << JsonNumber(snapshot.cameraTargetZoom)
+        << ",\"defaultZoom\":1.5,\"minimumZoom\":0.65,\"maximumZoom\":2.4,\"projection\":"
+           "\"orthographic-quarter\"}"
+        << ",\"world\":{\"continuous\":true,\"minX\":-2100,\"maxX\":2100,\"minY\":-1800,\"maxY\":"
+           "1800}"
         << ",\"totals\":{\"npcCount\":" << presentNpcs
         << ",\"registeredNpcCount\":" << snapshot.npcs.size()
         << ",\"loadedMonsterCount\":" << loadedMonsters << ",\"murderCount\":";

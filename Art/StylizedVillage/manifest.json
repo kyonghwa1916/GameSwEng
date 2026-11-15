@@ -8,7 +8,7 @@
   "models": [
     {
       "name": "player",
-      "triangles": 4340,
+      "triangles": 34368,
       "parts": [
         "player/shoe",
         "player/trouser leg",
@@ -45,7 +45,7 @@
     },
     {
       "name": "npc0",
-      "triangles": 4556,
+      "triangles": 35224,
       "parts": [
         "npc0/shoe",
         "npc0/trouser leg",
@@ -84,7 +84,7 @@
     },
     {
       "name": "npc1",
-      "triangles": 4124,
+      "triangles": 33512,
       "parts": [
         "npc1/shoe",
         "npc1/trouser leg",
@@ -119,7 +119,7 @@
     },
     {
       "name": "npc2",
-      "triangles": 4508,
+      "triangles": 35328,
       "parts": [
         "npc2/shoe",
         "npc2/trouser leg",
@@ -157,7 +157,7 @@
     },
     {
       "name": "npc3",
-      "triangles": 4508,
+      "triangles": 35328,
       "parts": [
         "npc3/shoe",
         "npc3/trouser leg",
@@ -195,7 +195,7 @@
     },
     {
       "name": "npc4",
-      "triangles": 4420,
+      "triangles": 34128,
       "parts": [
         "npc4/shoe",
         "npc4/trouser leg",
@@ -232,7 +232,7 @@
     },
     {
       "name": "npc5",
-      "triangles": 4124,
+      "triangles": 33512,
       "parts": [
         "npc5/shoe",
         "npc5/trouser leg",
@@ -267,7 +267,7 @@
     },
     {
       "name": "npc6",
-      "triangles": 4724,
+      "triangles": 36184,
       "parts": [
         "npc6/shoe",
         "npc6/trouser leg",
@@ -593,6 +593,16 @@
         "clock/dial",
         "clock/hour hand",
         "clock/minute hand"
+      ]
+    },
+    {
+      "name": "boundary_fence",
+      "triangles": 768,
+      "parts": [
+        "boundary_fence/fence post",
+        "boundary_fence/fence post.001",
+        "boundary_fence/fence rail",
+        "boundary_fence/fence rail.001"
       ]
     }
   ]
