@@ -94,66 +94,11 @@ def roofmesh(width,depth,z,center_y):
     o=bpy.data.objects.new('roof',mesh);bpy.context.collection.objects.link(o)
     bevel=o.modifiers.new('soft roof edges','BEVEL');bevel.width=.04;bevel.segments=2
     finish(o,'gable roof',roof)
+import sys
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
+from sculpt_characters import build_character
 def character(i):
-    begin('player' if i==0 else 'npc'+str(i-1))
-    skins=[(.78,.52,.32),(.75,.49,.29),(.86,.63,.42),(.76,.50,.32),(.83,.58,.40),(.71,.47,.31),(.83,.60,.41),(.75,.51,.32)]
-    colors=[(.31,.46,.46),(.40,.48,.31),(.32,.48,.51),(.64,.38,.24),(.70,.50,.34),(.29,.42,.48),(.48,.42,.58),(.48,.52,.31)]
-    haircolors=[(.22,.15,.10),(.30,.29,.24),(.20,.15,.11),(.26,.16,.10),(.24,.17,.12),(.16,.16,.12),(.31,.20,.12),(.50,.49,.41)]
-    skin=mat('skin '+str(i),skins[i]); hair=mat('hair '+str(i),haircolors[i]); shirt=mat('cloth '+str(i),colors[i])
-    pants=mat('trousers '+str(i),(.19+.02*(i%3),.25,.25))
-    # Total stature .99 m, head .30 m: 3.30 heads; adult SD, never two-head chibi.
-    for side,bone in [(-1,1),(1,2)]:
-        x=side*.082
-        box('shoe', (x,-.032,.056),(.135,.235,.112),wood,.035,bone)
-        box('trouser leg',(x,.005,.24),(.126,.15,.29),pants,.045,bone)
-    box('waist',(0,0,.398),(.29,.18,.13),pants,.055)
-    box('shirt body',(0,0,.53),(.31,.20,.29),shirt,.065)
-    cylinder('neck',(0,0,.694),.062,.105,skin)
-    for side,bone in [(-1,3),(1,4)]:
-        box('sleeve',(side*.208,.005,.57),(.128,.17,.19),shirt,.045,bone)
-        ball('forearm',(side*.23,-.012,.457),(.055,.065,.102),skin,bone)
-        ball('hand',(side*.235,-.025,.383),(.058,.065,.064),skin,bone)
-    ball('head',(0,-.005,.835),(.163,.145,.15),skin,5,20)
-    for side in [-1,1]:
-        ball('ear',(side*.157,0,.826),(.032,.032,.046),skin,5)
-        ball('eye',(side*.055,-.144,.835),(.011,.009,.019),dark,5)
-        box('eyebrow',(side*.055,-.142,.869),(.032,.012,.008),hair,.003,5)
-    ball('nose',(0,-.155,.812),(.018,.022,.018),skin,5)
-    box('small smile',(0,-.146,.777),(.027,.008,.005),hair,.002,5)
-    # A continuous hemispherical cap and simple swept fringe, separate reusable hair module.
-    verts=[];faces=[]
-    for row in range(11):
-        theta=(row/10)*1.65
-        for col in range(40):
-            a=col/40*math.tau
-            verts.append((.169*math.sin(theta)*math.cos(a),.007+.151*math.sin(theta)*math.sin(a),.85+.15*math.cos(theta)))
-    for row in range(10):
-        for col in range(40):
-            n=row*40+col;q=row*40+(col+1)%40;faces.append((n,q,q+40,n+40))
-    mesh=bpy.data.meshes.new('hair cap');mesh.from_pydata(verts,[],faces);mesh.update()
-    editable=bmesh.new();editable.from_mesh(mesh)
-    bmesh.ops.remove_doubles(editable,verts=list(editable.verts),dist=.00001)
-    editable.to_mesh(mesh);editable.free()
-    o=bpy.data.objects.new('hair cap',mesh);bpy.context.collection.objects.link(o);finish(o,'hair cap',hair,5)
-    for x in [-.10,-.045,.015,.075]:
-        o=box('swept fringe',(x,-.115,.917+abs(x)*.08),(.071,.064,.077),hair,.025,5)
-        o.rotation_euler[1]=-.25
-    if i in (3,4,7):
-        ball('tied hair',(0,.147,.86),(.11,.085,.10),hair,5)
-    if i in (1,7):
-        for side in [-1,1]:
-            # Gentle adult age cues, with neither exaggerated wrinkles nor childlike eyes.
-            box('temple grey',(side*.15,-.04,.86),(.022,.09,.08),stone,.01,5)
-    if i in (0,1,3,4,7):
-        apron=mat('apron '+str(i),(.59,.59,.40) if i!=4 else (.85,.76,.56))
-        box('work apron',(0,-.114,.48),(.24,.027,.28),apron,.025)
-        for x in [-.09,.09]: box('apron strap',(x,-.12,.618),(.023,.025,.13),apron,.009)
-        box('apron pocket',(0,-.135,.48),(.11,.018,.08),shirt,.014)
-    else:
-        for x in [-.06,.06]:box('folded collar',(x,-.105,.661),(.078,.03,.04),white,.012)
-    if i==5:
-        cylinder('work cap',(0,0,1.0),.176,.07,shirt,16,5)
-        box('cap brim',(0,-.14,.98),(.25,.13,.024),shirt,.018,5)
+    build_character(i,globals())
 
 for i in range(8): character(i)
 begin('ground');box('soil island',(0,0,-.13),(1,1,.24),soil,.035);box('turf',(0,0,-.017),(1,1,.045),grass,.025)

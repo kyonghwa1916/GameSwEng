@@ -33,6 +33,39 @@ print(f'PASS: {len(models)} meshes, valid finite normals/material/AO, all 8 modu
 
 # Optional verification of the actual executable resource after compilation.
 import sys
+if '--compare-sculpt' in sys.argv:
+    import subprocess, hashlib
+    old_data=subprocess.run(['git','-c','safe.directory='+root.as_posix(),'show','5a84e13:SimpleGame/Art/village.meshpack'],cwd=root,capture_output=True,check=True).stdout
+    def records(blob):
+        cursor=12;result={}
+        for _ in range(struct.unpack_from('<I',blob,8)[0]):
+            size=struct.unpack_from('<I',blob,cursor)[0];cursor+=4
+            name=blob[cursor:cursor+size].decode();cursor+=size
+            count=struct.unpack_from('<I',blob,cursor)[0];cursor+=4
+            result[name]=blob[cursor:cursor+count*44];cursor+=count*44
+        return result
+    before=records(old_data);after=records(data)
+    def size(vertices,part=None):
+        v=[p for p in vertices if part is None or p[10]==part]
+        return [max(p[k] for p in v)-min(p[k] for p in v) for k in range(3)]
+    for name,raw in before.items():
+        if name!='player' and not name.startswith('npc'):
+            # Blender may reorder UV sphere triangles when primitive creation order
+            # changes. Compare geometry/material points rather than buffer ordering.
+            def geometry(blob):
+                return {tuple(round(v[k],4 if k<3 else 5) for k in (0,1,2,6,7,8))
+                        for v in struct.iter_unpack('<11f',blob)}
+            assert len(raw)==len(after[name]) and geometry(raw)==geometry(after[name]),('Environment changed',name)
+            continue
+        old=list(struct.iter_unpack('<11f',raw));new=models[name]
+        old_size=size(old);new_size=size(new)
+        assert .97<new_size[2]/old_size[2]<1.03,('Stature changed',name)
+        assert .90<new_size[0]/old_size[0]<1.05,('Body made too thin/wide',name)
+        assert all(a<=b*1.02 for a,b in zip(size(new,5),size(old,5))),('Head enlarged',name)
+        old_colors={tuple(round(c,5) for c in v[6:9]) for v in old}
+        new_colors={tuple(round(c,5) for c in v[6:9]) for v in new}
+        assert new_colors==old_colors,('Character palette changed',name)
+    print('PASS: all 8 original palettes and stature preserved; heads not enlarged; all 24 environment geometries/material colors preserved')
 if '--compare-previous' in sys.argv:
     import subprocess
     baseline=subprocess.run(['git','-c','safe.directory='+root.as_posix(),'show','6247584:SimpleGame/Art/village.meshpack'],cwd=root,capture_output=True,check=True).stdout

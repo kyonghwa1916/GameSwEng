@@ -62,7 +62,7 @@ $taskSourceFiles = @(
     'CMakeLists.txt', 'SimpleGame.sln', '.clang-format', 'CODE_STYLE.md',
     'SUBMISSION_README.txt', 'DEMO_GUIDE.txt', 'QUALITY_REPORT.txt', 'MCP_SETUP.txt',
     'SCENE_ARCHITECTURE.md', 'WORLD_MONITORING.md', 'GLFW_MIGRATION.txt',
-    'LIFE_EXTENSION_GUIDE.txt', '게임_기획_요약.txt', '프로토타입_안내.txt', 'ART_DIRECTION.md', 'WORLD_CAMERA_GUIDE.md'
+    'LIFE_EXTENSION_GUIDE.txt', '게임_기획_요약.txt', '프로토타입_안내.txt', 'ART_DIRECTION.md', 'WORLD_CAMERA_GUIDE.md', 'CHARACTER_SCULPT_GUIDE.md'
 ) | ForEach-Object { Get-Item -LiteralPath (Join-Path $taskRoot $_) }
 $taskAllowedExtensions = @('.cpp', '.h', '.inl', '.rc', '.vcxproj', '.filters', '.lib', '.vs', '.fs', '.html', '.css', '.js', '.meshpack')
 $taskSourceFiles += @(Get-ChildItem -LiteralPath (Join-Path $taskRoot 'SimpleGame') -Recurse -File |
@@ -73,7 +73,7 @@ foreach ($taskSourceFolder in @('third_party\glfw-3.4', 'tests', 'tools')) {
 }
 Add-Type -AssemblyName System.IO.Compression
 $taskSourceFiles += @(Get-ChildItem -LiteralPath (Join-Path $taskRoot 'Art\StylizedVillage') -File |
-    Where-Object { $_.Extension -in @('.blend', '.json') })
+    Where-Object { $_.Extension -in @('.blend', '.json', '.png') })
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $taskSourceZipPath = Join-Path $taskRoot 'dist\OneMonthNeighbors-Source.zip'
 $taskSourceStream = [IO.File]::Open($taskSourceZipPath, [IO.FileMode]::Create, [IO.FileAccess]::ReadWrite)
