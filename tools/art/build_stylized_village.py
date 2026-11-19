@@ -97,8 +97,12 @@ def roofmesh(width,depth,z,center_y):
 import sys
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
 from sculpt_characters import build_character
+from character_rig import add_character_rig
 def character(i):
     build_character(i,globals())
+    name='player' if i==0 else 'npc'+str(i-1)
+    coll,objects,offset=models[name]
+    add_character_rig(coll,objects,offset,name)
 
 for i in range(8): character(i)
 begin('ground');box('soil island',(0,0,-.13),(1,1,.24),soil,.035);box('turf',(0,0,-.017),(1,1,.045),grass,.025)

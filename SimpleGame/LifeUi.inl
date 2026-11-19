@@ -205,7 +205,7 @@ bool DrawLifeModal()
         else
         {
             sprintf_s(line,
-                      "현재 %02d:%02d · 오전 일터 / 낮 마당 / 오후 산책 / 20시 이후 귀가",
+                      "현재 %02d:%02d · 오전 일터 / 낮 마당 / 오후 산책 / 저녁 귀가",
                       static_cast<int>(clockTime),
                       static_cast<int>(clockTime * 60) % 60);
             UiText(180, 232, line, muted, 920);

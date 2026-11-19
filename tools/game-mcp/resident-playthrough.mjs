@@ -20,11 +20,13 @@ async function action(action) {
 }
 if (state.ui.modalOpen) await action('cancel');
 assert.equal(state.ui.modalOpen, false, 'Close any non-journal dialogue before this test');
-for (let i = 0; i < 3 && state.ui.timeScale !== 30; ++i) await action('faster_time');
-assert.equal(state.ui.timeScale, 30);
+for (let i = 0; i < 3 && state.ui.timeScale !== 10; ++i) await action('faster_time');
+assert.equal(state.ui.timeScale, 10);
+// Native snapshots update every 500ms. Observe at 10x so short home stops
+// remain visible between snapshots, including the slower elder.
 const moved = new Set(), returned = new Set();
 const initial = new Map(state.npcs.map(npc => [npc.id, [npc.x, npc.y]]));
-const deadline = Date.now() + 20000;
+const deadline = Date.now() + 40000;
 while (Date.now() < deadline && (moved.size < 7 || returned.size < 7)) {
   await new Promise(resolve => setTimeout(resolve, 150));
   await refresh();

@@ -383,6 +383,27 @@ int main()
         const auto unclamped = g_Scene.Find(residents[6].name)->Position();
         Check(std::hypot(unclamped.x - residents[6].x, unclamped.y - residents[6].y) > 10,
               "Resident routes used the player movement clamp instead of active life seconds");
+        const bool walkingBeforeRender = npcWalking[6];
+        g_Scene.Update(0);
+        Check(walkingBeforeRender && npcWalking[6],
+              "Render-only scene update erased NPC locomotion state");
+        // Whole online days, including activity changes while halfway along a route.
+        // A fixed-phase route test cannot catch a slow elder running out of night.
+        for (int day = 0; day < 3; ++day)
+        {
+            g_Life.calendarDay = day;
+            clockTime = 8;
+            ResetResidentRoutines();
+            for (int frame = 0; frame < 1200; ++frame)
+            {
+                clockTime = 8 + frame / 1200.f * 16;
+                TickResident(6, *g_Scene.Find(residents[6].name), .1f);
+            }
+            Check(residentRoutines[6].atHome,
+                  "Slow resident cannot finish home route before midnight");
+        }
+        clockTime = 21;
+        ResetResidentRoutines();
         Press('b');
         Press('4');
         Check(lifeJournalOpen && lifeJournalTab == 3, "Home/routine journal tab cannot open");

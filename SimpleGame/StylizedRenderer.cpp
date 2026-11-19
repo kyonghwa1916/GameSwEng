@@ -106,23 +106,22 @@ layout(location=0) in vec3 a_Position;
 layout(location=1) in vec3 a_Normal;
 layout(location=2) in vec3 a_Color;
 layout(location=3) in float a_Ao;
-layout(location=4) in float a_Part;
+layout(location=4) in vec4 a_Bones;
+layout(location=5) in vec4 a_Weights;
 uniform mat4 u_Camera,u_Light,u_Model;
-uniform float u_Walk,u_Phase;
+uniform mat4 u_Bones[15];
+uniform bool u_Skinned;
 out vec3 v_Normal,v_Color,v_World;
 out float v_Ao;
 out vec4 v_Shadow;
 void main(){
     vec3 p=a_Position,n=a_Normal;
-    if(a_Part>.5 && a_Part<4.5){
-        bool leg=a_Part<2.5;
-        float side=(a_Part==1.0||a_Part==3.0)?-1.0:1.0;
-        float angle=sin(u_Phase)*u_Walk*side*(leg?.42:-.32);
-        vec3 pivot=vec3(side*(leg?.082:.208),0,leg?.39:.64);
-        mat3 turn=mat3(1,0,0,0,cos(angle),sin(angle),0,-sin(angle),cos(angle));
-        p=pivot+turn*(p-pivot);n=turn*n;
+    if(u_Skinned){
+        mat4 skin=u_Bones[int(a_Bones.x)]*a_Weights.x+u_Bones[int(a_Bones.y)]*a_Weights.y
+                 +u_Bones[int(a_Bones.z)]*a_Weights.z+u_Bones[int(a_Bones.w)]*a_Weights.w;
+        p=(skin*vec4(p,1)).xyz;
+        n=transpose(inverse(mat3(skin)))*n;
     }
-    p.z+=abs(sin(u_Phase))*u_Walk*.012;
     vec4 world=u_Model*vec4(p,1);
     v_Normal=normalize(transpose(inverse(mat3(u_Model)))*n);
     v_Color=a_Color;v_Ao=a_Ao;v_World=world.xyz;v_Shadow=u_Light*world;
@@ -222,7 +221,7 @@ bool StylizedRenderer::Initialize(std::string &error, std::function<void()> draw
     HGLOBAL data = LoadResource(nullptr, resource);
     const auto *p = static_cast<const unsigned char *>(LockResource(data));
     const auto *end = p + SizeofResource(nullptr, resource);
-    if (end - p < 12 || std::memcmp(p, "LL3DPK01", 8))
+    if (end - p < 12 || std::memcmp(p, "LL3DPK02", 8))
     {
         error = "Invalid Blender pack";
         return false;
@@ -255,19 +254,19 @@ bool StylizedRenderer::Initialize(std::string &error, std::function<void()> draw
         }
         std::string name(reinterpret_cast<const char *>(p), length);
         p += length;
-        if (!read(n) || n > 1000000 || end - p < static_cast<std::ptrdiff_t>(n) * 44 || n % 3)
+        if (!read(n) || n > 1000000 || end - p < static_cast<std::ptrdiff_t>(n) * 72 || n % 3)
         {
             error = "Invalid triangles";
             return false;
         }
         Mesh mesh;
-        mesh.first = static_cast<GLint>(vertices.size() / 11);
+        mesh.first = static_cast<GLint>(vertices.size() / 18);
         mesh.count = n;
         meshes_[name] = mesh;
         const auto old = vertices.size();
-        vertices.resize(old + n * 11);
-        std::memcpy(vertices.data() + old, p, n * 44);
-        p += n * 44;
+        vertices.resize(old + n * 18);
+        std::memcpy(vertices.data() + old, p, n * 72);
+        p += n * 72;
     }
     if (p != end)
     {
@@ -289,15 +288,15 @@ bool StylizedRenderer::Initialize(std::string &error, std::function<void()> draw
     glGenBuffers(1, &vbo_);
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
     glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(float), vertices.data(), GL_STATIC_DRAW);
-    const int sizes[] = {3, 3, 3, 1, 1}, offsets[] = {0, 3, 6, 9, 10};
-    for (int i = 0; i < 5; ++i)
+    const int sizes[] = {3, 3, 3, 1, 4, 4}, offsets[] = {0, 3, 6, 9, 10, 14};
+    for (int i = 0; i < 6; ++i)
     {
         glEnableVertexAttribArray(i);
         glVertexAttribPointer(i,
                               sizes[i],
                               GL_FLOAT,
                               GL_FALSE,
-                              44,
+                              72,
                               reinterpret_cast<void *>(offsets[i] * sizeof(float)));
     }
     glBindVertexArray(0);
@@ -381,8 +380,14 @@ void StylizedRenderer::Render(const std::vector<ArtInstance> &instances,
             }
             const Matrix model = Model(i);
             glUniformMatrix4fv(glGetUniformLocation(program, "u_Model"), 1, GL_FALSE, model.data());
-            glUniform1f(glGetUniformLocation(program, "u_Walk"), i.walk);
-            glUniform1f(glGetUniformLocation(program, "u_Phase"), i.phase);
+            glUniform1i(glGetUniformLocation(program, "u_Skinned"), i.pose != nullptr);
+            if (i.pose)
+            {
+                glUniformMatrix4fv(glGetUniformLocation(program, "u_Bones[0]"),
+                                   CharacterBoneCount,
+                                   GL_FALSE,
+                                   i.pose->bones.data());
+            }
             glUniform3f(glGetUniformLocation(program, "u_Tint"), i.r, i.g, i.b);
             glDrawArrays(GL_TRIANGLES, found->second.first, found->second.count);
             if (drawCounter_)

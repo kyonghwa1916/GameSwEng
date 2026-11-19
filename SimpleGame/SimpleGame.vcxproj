@@ -169,6 +169,7 @@
     <ClInclude Include="LifeGameplay.inl" />
     <ClInclude Include="LifeUi.inl" />
     <ClInclude Include="ResidentRoutines.inl" />
+    <ClInclude Include="CharacterRig.h" />
     <ClInclude Include="StylizedRenderer.h" />
     <ClInclude Include="WorldLayout.h" />
     <ClInclude Include="StylizedVillage.inl" />
@@ -188,6 +189,7 @@
     <ClCompile Include="MeshCache.cpp" />
     <ClCompile Include="WorldMonitor.cpp" />
     <ClCompile Include="LifeSimulation.cpp" />
+    <ClCompile Include="CharacterRig.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="StylizedRenderer.cpp" />
     <ClCompile Include="PrototypeMain.cpp" />
     <ClCompile Include="stdafx.cpp">

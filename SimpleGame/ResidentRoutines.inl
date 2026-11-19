@@ -31,8 +31,13 @@ game::Vector2 ResidentPorch(int i)
     return {residentHomes[i].house.x, residentHomes[i].house.y - 30};
 }
 
-int ResidentPhase()
+int ResidentPhase(int resident = -1)
 {
+    // The slower elder needs a small head start to finish the longest home route.
+    if (resident == 6 && clockTime >= 19.f)
+    {
+        return 5;
+    }
     return clockTime < 10   ? 0
            : clockTime < 12 ? 1
            : clockTime < 14 ? 2
@@ -45,7 +50,7 @@ const char *ResidentActivity(int i)
 {
     static const char *work[] = {
         "공동밭 일", "종묘 기록", "상회 일", "부엌 준비", "도구 점검", "과수원 돌봄", "꽃밭 돌봄"};
-    const int phase = ResidentPhase();
+    const int phase = ResidentPhase(i);
     return tutorialStage < 8            ? "새 이웃 기다림"
            : phase == 0                 ? work[i]
            : phase == 1                 ? "일터 주변 산책"
@@ -190,7 +195,7 @@ void ResetResidentRoutines()
         if (auto *actor = g_Scene.Find(residents[i].name))
         {
             actor->Position() = tutorialStage < 8 ? game::Vector2{residents[i].x, residents[i].y}
-                                                  : ResidentDestination(i, ResidentPhase(), 0);
+                                                  : ResidentDestination(i, ResidentPhase(i), 0);
             residentRoutines[i].destination = actor->Position();
             const auto p = actor->Position(), porch = ResidentPorch(i);
             residentRoutines[i].atHome = std::hypot(p.x - porch.x, p.y - porch.y) < 2;
@@ -200,14 +205,18 @@ void ResetResidentRoutines()
 
 void TickResident(int i, game::Actor &actor, float dt)
 {
+    if (dt <= 0)
+    {
+        return; // Preserve walking state during render-only Update(0).
+    }
     npcWalking[i] = false;
-    if (dt <= 0 || tutorialStage < 8 || !g_PlayerActor.IsActive() || LifeModal() || QuestModal() ||
-        journal || helpOpen || confirmReset || confirmExit || memoryView >= 0 || pendingChoice >= 0)
+    if (tutorialStage < 8 || !g_PlayerActor.IsActive() || LifeModal() || QuestModal() || journal ||
+        helpOpen || confirmReset || confirmExit || memoryView >= 0 || pendingChoice >= 0)
     {
         return;
     }
     auto &routine = residentRoutines[i];
-    const int phase = ResidentPhase();
+    const int phase = ResidentPhase(i);
     const bool changed = routine.phase != phase || routine.day != g_Life.calendarDay;
     // Routes consume the same active seconds as the life clock. Using the player's
     // movement clamp would make residents miss their evening at a low frame rate.

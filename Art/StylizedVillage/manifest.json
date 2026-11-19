@@ -42,7 +42,8 @@
         "player/apron strap -1",
         "player/apron strap 1",
         "player/apron pocket"
-      ]
+      ],
+      "rig_bones": 15
     },
     {
       "name": "npc0",
@@ -82,7 +83,8 @@
         "npc0/apron strap -1",
         "npc0/apron strap 1",
         "npc0/apron pocket"
-      ]
+      ],
+      "rig_bones": 15
     },
     {
       "name": "npc1",
@@ -118,7 +120,8 @@
         "npc1/swept hair lock 3",
         "npc1/folded collar -1",
         "npc1/folded collar 1"
-      ]
+      ],
+      "rig_bones": 15
     },
     {
       "name": "npc2",
@@ -157,7 +160,8 @@
         "npc2/apron strap -1",
         "npc2/apron strap 1",
         "npc2/apron pocket"
-      ]
+      ],
+      "rig_bones": 15
     },
     {
       "name": "npc3",
@@ -196,7 +200,8 @@
         "npc3/apron strap -1",
         "npc3/apron strap 1",
         "npc3/apron pocket"
-      ]
+      ],
+      "rig_bones": 15
     },
     {
       "name": "npc4",
@@ -234,7 +239,8 @@
         "npc4/folded collar 1",
         "npc4/work cap",
         "npc4/work cap visor"
-      ]
+      ],
+      "rig_bones": 15
     },
     {
       "name": "npc5",
@@ -270,7 +276,8 @@
         "npc5/swept hair lock 3",
         "npc5/folded collar -1",
         "npc5/folded collar 1"
-      ]
+      ],
+      "rig_bones": 15
     },
     {
       "name": "npc6",
@@ -311,7 +318,8 @@
         "npc6/apron strap -1",
         "npc6/apron strap 1",
         "npc6/apron pocket"
-      ]
+      ],
+      "rig_bones": 15
     },
     {
       "name": "ground",
@@ -319,21 +327,24 @@
       "parts": [
         "ground/soil island",
         "ground/turf"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "path",
       "triangles": 108,
       "parts": [
         "path/gravel"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "grass_patch",
       "triangles": 16,
       "parts": [
         "grass_patch/meadow pigment"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "tree",
@@ -347,7 +358,8 @@
         "tree/crown.001",
         "tree/crown.002",
         "tree/crown.003"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "bush",
@@ -356,14 +368,16 @@
         "bush/leaf mound",
         "bush/leaf mound.001",
         "bush/leaf mound.002"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "rock",
       "triangles": 112,
       "parts": [
         "rock/rounded stone"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "flowers",
@@ -390,7 +404,8 @@
         "flowers/petal.013",
         "flowers/petal.014",
         "flowers/pollen.002"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "house",
@@ -414,7 +429,8 @@
         "house/mullion.001",
         "house/sill.001",
         "house/doorstep"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "hall",
@@ -439,7 +455,8 @@
         "hall/porch beam",
         "hall/porch post",
         "hall/porch post.001"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "shop",
@@ -459,7 +476,8 @@
         "shop/awning stripe.004",
         "shop/awning stripe.005",
         "shop/door"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "bench",
@@ -474,7 +492,8 @@
         "bench/seat plank.002",
         "bench/back plank",
         "bench/back plank.001"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "lamp",
@@ -483,7 +502,8 @@
         "lamp/post",
         "lamp/lantern",
         "lamp/cap"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "crate",
@@ -492,7 +512,8 @@
         "crate/box",
         "crate/strap",
         "crate/strap.001"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "sign",
@@ -502,7 +523,8 @@
         "sign/post.001",
         "sign/noticeboard",
         "sign/paper"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "marker",
@@ -511,7 +533,8 @@
         "marker/round waystone",
         "marker/travel sign",
         "marker/inset"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "soil",
@@ -519,7 +542,8 @@
       "parts": [
         "soil/raised bed",
         "soil/earth"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "soil_wet",
@@ -527,7 +551,8 @@
       "parts": [
         "soil_wet/raised bed",
         "soil_wet/earth"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "sprout",
@@ -538,7 +563,8 @@
         "sprout/broad leaf.002",
         "sprout/broad leaf.003",
         "sprout/broad leaf.004"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "radish",
@@ -550,7 +576,8 @@
         "radish/broad leaf.002",
         "radish/broad leaf.003",
         "radish/broad leaf.004"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "squash",
@@ -562,7 +589,8 @@
         "squash/broad leaf.002",
         "squash/broad leaf.003",
         "squash/broad leaf.004"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "grain",
@@ -583,14 +611,16 @@
         "grain/ear.009",
         "grain/ear.010",
         "grain/ear.011"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "water",
       "triangles": 108,
       "parts": [
         "water/quiet water"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "clock",
@@ -601,7 +631,8 @@
         "clock/dial",
         "clock/hour hand",
         "clock/minute hand"
-      ]
+      ],
+      "rig_bones": 0
     },
     {
       "name": "boundary_fence",
@@ -611,7 +642,8 @@
         "boundary_fence/fence post.001",
         "boundary_fence/fence rail",
         "boundary_fence/fence rail.001"
-      ]
+      ],
+      "rig_bones": 0
     }
   ]
 }

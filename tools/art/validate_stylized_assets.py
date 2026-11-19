@@ -2,7 +2,8 @@
 import math, pathlib, struct
 root=pathlib.Path(__file__).resolve().parents[2]
 data=(root/'SimpleGame/Art/village.meshpack').read_bytes()
-assert data[:8]==b'LL3DPK01'
+assert data[:8]==b'LL3DPK02'
+stride=18
 at=8
 def integer():
     global at
@@ -11,25 +12,66 @@ models={}
 for _ in range(integer()):
     size=integer();name=data[at:at+size].decode('ascii');at+=size
     count=integer();assert count>0 and count%3==0
-    values=struct.unpack_from('<%sf'%(count*11),data,at);at+=count*44
+    values=struct.unpack_from('<%sf'%(count*stride),data,at);at+=count*stride*4
     assert all(math.isfinite(v) for v in values),name
-    vertices=[values[i:i+11] for i in range(0,len(values),11)]
+    vertices=[values[i:i+stride] for i in range(0,len(values),stride)]
     assert all(.90<sum(x*x for x in v[3:6])<1.10 for v in vertices),('normal',name)
     assert all(all(0<=c<=1 for c in v[6:10]) for v in vertices),('color/AO',name)
     models[name]=vertices
 assert at==len(data)
 required={'player',*[f'npc{i}' for i in range(7)],'house','hall','shop','tree','bush','rock','flowers','radish','squash','grain','bench','lamp','marker','boundary_fence'}
 assert required<=models.keys()
-player=models['player'];head=[v for v in player if v[10]==5]
+player=models['player'];head=[v for v in player if v[10]==2 and v[14]>.99]
 height=max(v[2] for v in player)-min(v[2] for v in player)
 head_height=max(v[2] for v in head)-min(v[2] for v in head)
 ratio=height/head_height
 assert 3.0<=ratio<=3.5,ratio
 for name in ['player',*[f'npc{i}' for i in range(7)]]:
-    assert set(v[10] for v in models[name])=={0,1,2,3,4,5},name
+    used=set()
+    for v in models[name]:
+        assert all(int(b)==b and 0<=b<15 for b in v[10:14]),name
+        assert all(0<=w<=1 for w in v[14:18]) and abs(sum(v[14:18])-1)<.00001,name
+        used.update(int(b) for b,w in zip(v[10:14],v[14:18]) if w>.0001)
+    assert used==set(range(15)),(name,used)
     assert len(models[name])//3<40000,name
 assert (root/'Art/StylizedVillage/village_library.blend').is_file()
 print(f'PASS: {len(models)} meshes, valid finite normals/material/AO, all 8 modular characters, measured player ratio {ratio:.2f} heads, editable Blender source')
+
+# Current task changes skin metadata only. Compare actual rest vertices with its starting commit.
+import sys
+if '--compare-bind' in sys.argv:
+    import subprocess
+    blob=subprocess.run(['git','-c','safe.directory='+root.as_posix(),'show','4d39981:SimpleGame/Art/village.meshpack'],cwd=root,capture_output=True,check=True).stdout
+    cursor=12
+    for _ in range(struct.unpack_from('<I',blob,8)[0]):
+        size=struct.unpack_from('<I',blob,cursor)[0];cursor+=4
+        name=blob[cursor:cursor+size].decode();cursor+=size
+        count=struct.unpack_from('<I',blob,cursor)[0];cursor+=4
+        old=struct.iter_unpack('<11f',memoryview(blob)[cursor:cursor+count*44]);cursor+=count*44
+        def points(vertices):
+            return {tuple(v[:3])+tuple(round(c,5) for c in v[6:9]) for v in vertices}
+        def matches(source,target):
+            # Armature evaluation introduces float32 roundoff and triangle reordering.
+            tolerance=.00002;bins={}
+            for p in target:
+                key=tuple(math.floor(c/tolerance) for c in p[:3])+p[3:]
+                bins.setdefault(key,[]).append(p)
+            for p in source:
+                cell=tuple(math.floor(c/tolerance) for c in p[:3])
+                found=False
+                for dx in (-1,0,1):
+                    for dy in (-1,0,1):
+                        for dz in (-1,0,1):
+                            key=(cell[0]+dx,cell[1]+dy,cell[2]+dz)+p[3:]
+                            if any(max(abs(p[k]-q[k]) for k in range(3))<tolerance for q in bins.get(key,())):
+                                found=True;break
+                        if found:break
+                    if found:break
+                if not found:return False
+            return True
+        before=points(old);after=points(models[name])
+        assert count==len(models[name]) and matches(before,after) and matches(after,before),('Bind geometry or palette changed',name)
+    print('PASS: all 32 bind meshes preserve rest geometry within 0.02mm and original palettes from 4d39981')
 
 # Optional verification of the actual executable resource after compilation.
 import sys
@@ -38,24 +80,25 @@ if '--compare-sculpt' in sys.argv:
     old_data=subprocess.run(['git','-c','safe.directory='+root.as_posix(),'show','5a84e13:SimpleGame/Art/village.meshpack'],cwd=root,capture_output=True,check=True).stdout
     def records(blob):
         cursor=12;result={}
+        stride=18 if blob[:8]==b'LL3DPK02' else 11
         for _ in range(struct.unpack_from('<I',blob,8)[0]):
             size=struct.unpack_from('<I',blob,cursor)[0];cursor+=4
             name=blob[cursor:cursor+size].decode();cursor+=size
             count=struct.unpack_from('<I',blob,cursor)[0];cursor+=4
-            result[name]=blob[cursor:cursor+count*44];cursor+=count*44
+            result[name]=blob[cursor:cursor+count*stride*4];cursor+=count*stride*4
         return result
     before=records(old_data);after=records(data)
     def size(vertices,part=None):
-        v=[p for p in vertices if part is None or p[10]==part]
+        v=[p for p in vertices if part is None or (p[10]==(2 if len(p)==18 and part==5 else part) and (len(p)==11 or p[14]>.99))]
         return [max(p[k] for p in v)-min(p[k] for p in v) for k in range(3)]
     for name,raw in before.items():
         if name!='player' and not name.startswith('npc'):
             # Blender may reorder UV sphere triangles when primitive creation order
             # changes. Compare geometry/material points rather than buffer ordering.
-            def geometry(blob):
+            def geometry(blob,fields):
                 return {tuple(round(v[k],4 if k<3 else 5) for k in (0,1,2,6,7,8))
-                        for v in struct.iter_unpack('<11f',blob)}
-            assert len(raw)==len(after[name]) and geometry(raw)==geometry(after[name]),('Environment changed',name)
+                        for v in struct.iter_unpack('<%df'%fields,blob)}
+            assert len(raw)//44==len(after[name])//72 and geometry(raw,11)==geometry(after[name],18),('Environment changed',name)
             continue
         old=list(struct.iter_unpack('<11f',raw));new=models[name]
         old_size=size(old);new_size=size(new)

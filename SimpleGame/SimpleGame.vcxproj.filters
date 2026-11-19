@@ -60,6 +60,7 @@
     <ClInclude Include="ResidentRoutines.inl">
       <Filter>헤더 파일</Filter>
     </ClInclude>
+    <ClInclude Include="CharacterRig.h"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="StylizedRenderer.h"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="WorldLayout.h"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="StylizedVillage.inl"><Filter>헤더 파일</Filter></ClInclude>
@@ -92,6 +93,7 @@
     <ClCompile Include="BatchRenderer.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
+    <ClCompile Include="CharacterRig.cpp"><Filter>소스 파일</Filter></ClCompile>
     <ClCompile Include="StylizedRenderer.cpp"><Filter>소스 파일</Filter></ClCompile>
     <ClCompile Include="MeshCache.cpp">
       <Filter>소스 파일</Filter>
