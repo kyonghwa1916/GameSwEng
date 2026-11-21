@@ -31,6 +31,12 @@ for name in ['player']+[f'npc{i}' for i in range(7)]:
                 skin=arm.pose.bones[n].matrix@arm.data.bones[n].matrix_local.inverted()
                 error=max(abs(skin[r][c]-expected[i][r][c]) for r in range(4) for c in range(4))
                 assert error<.0002,(name,mode,frame,n,error)
+                if i>=9:
+                    rotation=skin.to_3x3()
+                    rigid_error=max(abs(rotation.col[c].dot(rotation.col[d])-(1 if c==d else 0)) for c in range(3) for d in range(3))
+                    # Blender float32 rest-matrix inversion accumulates about 2e-5 error.
+                    assert rigid_error<.0001,('stretched leg',name,mode,frame,n,rigid_error)
+                    assert max(abs(s-1) for s in arm.pose.bones[n].scale)<.000001,('scaled keyframe',name,n)
         arm.animation_data_clear();arm.data.pose_position='REST'
     report.append({'character':name,'bones':15,'clips':['Idle','Walk_InPlace'],'weights':'normalized','baked_matrices':'verified'})
 print('PASS: eight real armatures, skin weights and 16 sampled animation actions match the shared rig',flush=True)

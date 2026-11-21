@@ -39,15 +39,12 @@ def joints():
 def pivot(p,axis,angle):return Matrix.Translation(p)@Matrix.Rotation(angle,4,axis)@Matrix.Translation(-p)
 def segment(bind,direction,posed,target):
     rotation=direction.normalized().rotation_difference(target.normalized()).to_matrix().to_4x4()
-    u=direction.normalized();scale=target.length/direction.length
-    stretch=Matrix.Identity(4)
-    for r in range(3):
-        for c in range(3):stretch[r][c]+=(scale-1)*u[r]*u[c]
-    return Matrix.Translation(posed)@rotation@stretch@Matrix.Translation(-bind)
+    return Matrix.Translation(posed)@rotation@Matrix.Translation(-bind)
+
 
 def pose_matrices(phase,amount,speed,time=0):
     head,tail=joints();a=phase*math.tau;brisk=max(0,min(1,speed/2.1))
-    pelvis=Matrix.Translation((0,0,-(.014+.060*brisk)*amount+math.sin(2*a)*.0035*amount))
+    pelvis=Matrix.Translation((0,0,-(.012+.035*brisk)*amount+math.sin(2*a)*.0025*amount))
     lean=(.025+.065*brisk)*amount
     spine=pelvis@pivot(head[1],'X',lean)@pivot(head[1],'Y',math.sin(a)*.018*amount)
     skull=spine@pivot(head[2],'X',-lean*.55)
@@ -64,11 +61,13 @@ def pose_matrices(phase,amount,speed,time=0):
         elif p<.5:y=-.032+(p-.25)*stride;z=.015;pitch=0
         else:
             t=(p-.5)*2;e=t*t*(3-2*t)
-            y=-.032+stride*.25-e*stride*.5;z=.015+math.sin(math.pi*t)*.045;pitch=-.13*math.sin(math.tau*t)
+            y=-.032+stride*.25-e*stride*.5;z=.015+math.sin(math.pi*t)*.045;pitch=-.08*math.sin(math.tau*t)
         bind=Vector((side*.082,-.032,.015));foot=Matrix.Translation((side*.082,y,z))@Matrix.Rotation(pitch,4,'X')@Matrix.Translation(-bind)
         leg=9+i*3;hip=pelvis@head[leg];ankle=foot@head[leg+2];d=ankle-hip;distance=d.length;direction=d.normalized()
         l1=(head[leg+1]-head[leg]).length;l2=(head[leg+2]-head[leg+1]).length
-        scale=max(1,(distance+.0005)/(l1+l2));l1*=scale;l2*=scale
+        reachable=max(abs(l1-l2)+.0001,min(l1+l2-.0001,distance))
+        correction=direction*(reachable-distance)
+        ankle+=correction;foot=Matrix.Translation(correction)@foot;distance=reachable
         along=(l1*l1-l2*l2+distance*distance)/(2*distance);height=math.sqrt(max(0,l1*l1-along*along))
         forward=Vector((0,-1,0));bend=(forward-direction*forward.dot(direction)).normalized()
         knee=hip+direction*along+bend*height
@@ -95,7 +94,14 @@ def add_character_rig(collection,objects,offset,name):
             for bone,w in weights_for_vertex(obj,p):
                 if w>.00001:groups[bone].add([v.index],w,'REPLACE')
         modifier=obj.modifiers.new('shared humanoid skin rig','ARMATURE');modifier.object=arm
+    bake_character_actions(arm,name)
+    return arm
+
+def bake_character_actions(arm,name):
+    data=arm.data;data.pose_position='POSE'
     for mode in ['Idle','Walk_InPlace']:
+        old=bpy.data.actions.get(name+'_'+mode)
+        if old:bpy.data.actions.remove(old)
         arm.animation_data_clear()
         for frame in range(1,26):
             phase=(frame-1)/24
@@ -103,6 +109,7 @@ def add_character_rig(collection,objects,offset,name):
             for i,bone_name in enumerate(BONE_NAMES):
                 p=arm.pose.bones[bone_name];p.rotation_mode='QUATERNION'
                 p.matrix=matrices[i]@data.bones[bone_name].matrix_local
+                p.rotation_quaternion.normalize();p.scale=(1,1,1)
                 bpy.context.view_layer.update()
                 p.keyframe_insert('location',frame=frame);p.keyframe_insert('rotation_quaternion',frame=frame);p.keyframe_insert('scale',frame=frame)
         action=arm.animation_data.action;action.name=name+'_'+mode

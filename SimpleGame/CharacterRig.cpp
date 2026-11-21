@@ -150,23 +150,13 @@ RigMatrix Align(RigVector from, RigVector to)
             axis = Cross(a, {0, 1, 0});
         }
     }
-    return Rotation(axis, std::acos(d));
+    return Rotation(axis, std::atan2(Length(Cross(a, b)), d));
 }
 
 RigMatrix Segment(RigVector bind, RigVector restVector, RigVector posed, RigVector posedVector)
 {
-    auto u = Unit(restVector);
-    const float scale = Length(posedVector) / (std::max)(.0001f, Length(restVector));
-    auto stretch = Identity();
-    const float v[] = {u.x, u.y, u.z};
-    for (int c = 0; c < 3; ++c)
-    {
-        for (int r = 0; r < 3; ++r)
-        {
-            stretch[c * 4 + r] += (scale - 1) * v[c] * v[r];
-        }
-    }
-    return Product(Product(Product(Translate(posed), Align(restVector, posedVector)), stretch),
+    // Bone length is anatomical, never a degree of freedom of the IK solver.
+    return Product(Product(Translate(posed), Align(restVector, posedVector)),
                    Translate(Mul(bind, -1)));
 }
 
@@ -190,8 +180,8 @@ CharacterPose SolveCharacterPose(RigVector root,
     pose.amount = amount;
     pose.speed = speed;
     const float angle = phase * Tau, brisk = Clamp(speed / 2.1f, 0, 1);
-    const float lower = (.014f + .060f * brisk) * amount;
-    const float bob = std::sin(angle * 2) * .0035f * amount;
+    const float lower = (.012f + .035f * brisk) * amount;
+    const float bob = std::sin(angle * 2) * .0025f * amount;
     auto pelvis = Translate({0, 0, -lower + bob});
     const float lean = (.025f + .065f * brisk) * amount;
     auto spine = Product(pelvis, Pivot({0, 0, .475f}, {1, 0, 0}, lean));
@@ -232,15 +222,31 @@ CharacterPose SolveCharacterPose(RigVector root,
             Product(Product(Translate(footLocal), footRotation), Translate(Mul(footBind, -1)));
         const RigVector hipBind{side * .082f, .008f, .405f}, kneeBind{side * .082f, -.009f, .234f},
             ankleBind{side * .082f, .010f, .094f};
-        const auto hip = Point(pelvis, hipBind), ankle = Point(footMatrix, ankleBind);
+        const auto hip = Point(pelvis, hipBind);
+        auto ankle = Point(footMatrix, ankleBind);
         const auto delta = Sub(ankle, hip);
-        const float distance = (std::max)(.0001f, Length(delta));
+        float distance = (std::max)(.0001f, Length(delta));
         auto direction = Unit(delta);
         float upperLength = Length(Sub(kneeBind, hipBind)),
               lowerLength = Length(Sub(ankleBind, kneeBind));
-        const float stretch = (std::max)(1.f, (distance + .0005f) / (upperLength + lowerLength));
-        upperLength *= stretch;
-        lowerLength *= stretch;
+        const float reachable = Clamp(distance,
+                                      std::abs(upperLength - lowerLength) + .0001f,
+                                      upperLength + lowerLength - .0001f);
+        if (std::abs(reachable - distance) > .000001f)
+        {
+            // Release an impossible contact (sharp reversal / long frame) instead of
+            // stretching the thigh and calf. Keep ankle and shoe attached to the leg.
+            const auto correction = Mul(direction, reachable - distance);
+            ankle = Add(ankle, correction);
+            footMatrix = Product(Translate(correction), footMatrix);
+            foot.position = Add(foot.position, Rotate(correction, heading));
+            if (Length(correction) > .00002f)
+            {
+                foot.planted = false;
+            }
+            pose.feet[i] = foot;
+            distance = reachable;
+        }
         const float along =
             (upperLength * upperLength - lowerLength * lowerLength + distance * distance) /
             (2 * distance);
@@ -317,7 +323,7 @@ void CharacterLocomotion::Update(
     }
     heading_ = Angle(heading_);
     amount_ += ((moving ? 1.f : 0.f) - amount_) * (1 - std::exp(-(moving ? 14.f : 10.f) * dt));
-    stride_ += (Clamp(.32f + speed_ * .22f, .36f, .78f) - stride_) * (1 - std::exp(-8 * dt));
+    stride_ += (Clamp(.32f + speed_ * .10f, .36f, .50f) - stride_) * (1 - std::exp(-8 * dt));
     RigFoot samples[2];
     if (moving)
     {
@@ -384,10 +390,10 @@ void CharacterLocomotion::Update(
                 f.goal = Mix(f.goal, predicted, steer);
                 f.goalYaw += Angle(heading_ - f.goalYaw) * steer;
                 auto point = Mix(f.start, f.goal, Smooth(t));
-                point.z = .015f + std::sin(Pi * t) * (.035f + .035f * Clamp(speed_ / 2.1f, 0, 1));
+                point.z = .015f + std::sin(Pi * t) * (.025f + .020f * Clamp(speed_ / 2.1f, 0, 1));
                 samples[i] = {point,
                               f.startYaw + Angle(f.goalYaw - f.startYaw) * Smooth(t),
-                              -.13f * std::sin(Tau * t),
+                              -.08f * std::sin(Tau * t),
                               false};
             }
             f.cycle = cycle;
