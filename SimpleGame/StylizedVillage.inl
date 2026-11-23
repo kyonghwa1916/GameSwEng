@@ -2,24 +2,6 @@
 // collision footprints, schedules, interactions or save data are changed here.
 void DrawStylizedVillage()
 {
-    static game::CharacterLocomotion locomotion[8];
-    static auto previousFrame = std::chrono::steady_clock::now();
-    const auto now = std::chrono::steady_clock::now();
-    const float seconds = std::chrono::duration<float>(now - previousFrame).count();
-    previousFrame = now;
-    const bool paused = !g_PlayerActor.IsActive() || (tutorialStage < 8 && tutorialPage >= 0) ||
-                        LifeModal() || QuestModal() || journal || helpOpen || confirmReset ||
-                        confirmExit || memoryView >= 0 || pendingChoice >= 0;
-    locomotion[0].Update({g_PlayerX / 100, g_PlayerY / 100, 0}, seconds, paused, g_Life.activeId);
-    for (int i = 0; i < 7; ++i)
-    {
-        const auto p = ActorPosition(residents[i].name, {residents[i].x, residents[i].y});
-        locomotion[i + 1].Update({p.x / 100, p.y / 100, 0},
-                                 seconds,
-                                 paused,
-                                 g_Life.residents[i].generation,
-                                 .5f * lifeTimeScale);
-    }
     std::vector<game::ArtInstance> scene;
     game::Vector2 origin{};
     auto add = [&](const std::string &name,
@@ -106,8 +88,17 @@ void DrawStylizedVillage()
             const auto p = ActorPosition(residents[i].name, {residents[i].x, residents[i].y});
             auto &person =
                 add("npc" + std::to_string(i), (p.x - origin.x) / 100, (p.y - origin.y) / 100);
-            person.pose = &locomotion[i + 1].Pose();
-            person.yaw = person.pose->heading;
+            static game::Vector2 previous[7];
+            static float headings[7] = {};
+            const auto before = previous[i];
+            if (npcWalking[i] && std::hypot(p.x - before.x, p.y - before.y) > .02f)
+            {
+                headings[i] = std::atan2(p.x - before.x, -(p.y - before.y));
+            }
+            previous[i] = p;
+            person.yaw = headings[i];
+            person.walk = npcWalking[i] ? 1.f : 0.f;
+            person.phase = static_cast<float>(glfwGetTime()) * 9 + i;
             if (g_Life.residents[i].generation > 0)
             {
                 person.r = .96f;
@@ -255,8 +246,16 @@ void DrawStylizedVillage()
         }
     }
     auto &player = add("player", g_PlayerX / 100, g_PlayerY / 100);
-    player.pose = &locomotion[0].Pose();
-    player.yaw = player.pose->heading;
+    static float playerHeading = 0;
+    const float dx = (keys['d'] ? 1.f : 0) - (keys['a'] ? 1.f : 0),
+                dy = (keys['w'] ? 1.f : 0) - (keys['s'] ? 1.f : 0);
+    if (dx || dy)
+    {
+        playerHeading = std::atan2(dx, -dy);
+    }
+    player.yaw = playerHeading;
+    player.walk = (dx || dy) ? 1.f : 0.f;
+    player.phase = static_cast<float>(glfwGetTime()) * 10;
     NavigationGoal goal;
     if (CurrentNavigation(goal))
     {

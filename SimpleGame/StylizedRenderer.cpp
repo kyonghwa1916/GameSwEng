@@ -109,19 +109,25 @@ layout(location=3) in float a_Ao;
 layout(location=4) in vec4 a_Bones;
 layout(location=5) in vec4 a_Weights;
 uniform mat4 u_Camera,u_Light,u_Model;
-uniform mat4 u_Bones[15];
-uniform bool u_Skinned;
+uniform float u_Walk,u_Phase;
 out vec3 v_Normal,v_Color,v_World;
 out float v_Ao;
 out vec4 v_Shadow;
 void main(){
     vec3 p=a_Position,n=a_Normal;
-    if(u_Skinned){
-        mat4 skin=u_Bones[int(a_Bones.x)]*a_Weights.x+u_Bones[int(a_Bones.y)]*a_Weights.y
-                 +u_Bones[int(a_Bones.z)]*a_Weights.z+u_Bones[int(a_Bones.w)]*a_Weights.w;
-        p=(skin*vec4(p,1)).xyz;
-        n=transpose(inverse(mat3(skin)))*n;
+    // Read the original rigid body-part identity from the existing asset metadata.
+    // Geometry, weights and the Blender library remain unchanged; no skin/IK is applied.
+    float bone=a_Bones.x;
+    float part=bone<1.5?0.0:bone<2.5?5.0:bone<5.5?3.0:bone<8.5?4.0:bone<11.5?1.0:2.0;
+    if(part>.5 && part<4.5){
+        bool leg=part<2.5;
+        float side=(part==1.0||part==3.0)?-1.0:1.0;
+        float angle=sin(u_Phase)*u_Walk*side*(leg?.42:-.32);
+        vec3 pivot=vec3(side*(leg?.082:.208),0,leg?.39:.64);
+        mat3 turn=mat3(1,0,0,0,cos(angle),sin(angle),0,-sin(angle),cos(angle));
+        p=pivot+turn*(p-pivot);n=turn*n;
     }
+    p.z+=abs(sin(u_Phase))*u_Walk*.012;
     vec4 world=u_Model*vec4(p,1);
     v_Normal=normalize(transpose(inverse(mat3(u_Model)))*n);
     v_Color=a_Color;v_Ao=a_Ao;v_World=world.xyz;v_Shadow=u_Light*world;
@@ -380,14 +386,8 @@ void StylizedRenderer::Render(const std::vector<ArtInstance> &instances,
             }
             const Matrix model = Model(i);
             glUniformMatrix4fv(glGetUniformLocation(program, "u_Model"), 1, GL_FALSE, model.data());
-            glUniform1i(glGetUniformLocation(program, "u_Skinned"), i.pose != nullptr);
-            if (i.pose)
-            {
-                glUniformMatrix4fv(glGetUniformLocation(program, "u_Bones[0]"),
-                                   CharacterBoneCount,
-                                   GL_FALSE,
-                                   i.pose->bones.data());
-            }
+            glUniform1f(glGetUniformLocation(program, "u_Walk"), i.walk);
+            glUniform1f(glGetUniformLocation(program, "u_Phase"), i.phase);
             glUniform3f(glGetUniformLocation(program, "u_Tint"), i.r, i.g, i.b);
             glDrawArrays(GL_TRIANGLES, found->second.first, found->second.count);
             if (drawCounter_)

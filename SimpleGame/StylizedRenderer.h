@@ -7,7 +7,6 @@
 #include <functional>
 #include <chrono>
 #include "WorldLayout.h"
-#include "CharacterRig.h"
 
 namespace game
 {
@@ -15,9 +14,8 @@ namespace game
 struct ArtInstance
 {
     std::string mesh;
-    float x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, yaw = 0;
+    float x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, yaw = 0, walk = 0, phase = 0;
     float r = 1, g = 1, b = 1;
-    const CharacterPose *pose = nullptr;
 };
 
 class StylizedRenderer
