@@ -124,12 +124,6 @@ function renderLife(snapshot) {
         return card;
     });
     byId("life-memorials").replaceChildren(...(memorials.length ? memorials : [element("p", "아직 추모 기록이 없습니다. 해가 바뀌거나 다음 체류자를 맞을 때 노화·수명을 판정합니다.", "empty")]));
-    byId("life-memories").replaceChildren(...life.memories.slice().reverse().map(memory => {
-        const row = element("li");
-        row.append(element("small", memory.year + "년 · " + memory.day + "일차 · 체류자 " + memory.characterId),
-            element("p", memory.text));
-        return row;
-    }));
 }
 
 function render(snapshot) {

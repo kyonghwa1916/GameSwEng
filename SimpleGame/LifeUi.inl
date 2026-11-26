@@ -64,11 +64,11 @@ bool DrawLifeModal()
     }
     if (g_Life.callPending)
     {
-        Panel(640, 350, 1000, 470);
-        UiText(180, 170, "근황 전화  /  예전 직장 동료", gold);
+        Panel(640, 350, 1000, 570);
+        UiText(180, 115, "한 달의 기록  /  근황 전화", gold);
         UiParagraph(
             180,
-            220,
+            160,
             920,
             "한 달 살아 보니 어땠어? 남을 마음이 생겼든 돌아오고 싶든, 네가 보낸 시간을 듣고 싶어.",
             dialogueColor,
@@ -80,9 +80,21 @@ bool DrawLifeModal()
                   g_Life.day,
                   g_Life.adaptation,
                   g_Life.stableDays);
-        UiParagraph(180, 300, 920, line, guideColor, 2);
+        UiParagraph(180, 215, 920, line, guideColor, 2);
+        const char *statLabels[]={"이웃과 나눈 교류","직접 기른 수확","내 집에 배치한 가구"};
+        const int statValues[]={g_Life.totalContacts,g_Life.harvests,homeEconomy.FurnitureCount()};
+        for(int i=0;i<3;++i) {
+            const float x=180+i*310.f;
+            UiBox(x+145,290,286,94,{.88f,.90f,.79f});
+            UiText(x+16,272,statLabels[i],muted,258);
+            sprintf_s(line,"%d%s",statValues[i],i==2?" / 5종":"회");
+            UiText(x+16,313,line,gold,258);
+        }
+        int requests=0;for(const auto &entry:progress) if(entry.stage==3) ++requests;
+        sprintf_s(line,"마을 관계 %d · 완료한 부탁 %d / 7 · 남은 화폐 %d",g_Life.CommunityScore(),requests,coins);
+        UiText(180,368,line,guideColor,920);
         UiParagraph(180,
-                    365,
+                    410,
                     920,
                     g_Life.outcome == game::StayOutcome::Settled
                         ? "나는 여기서 조금 더 살아 보려고 해. 내 속도를 알아 가고, 이름을 부를 "
@@ -93,17 +105,17 @@ bool DrawLifeModal()
                         : "이번에는 돌아가려고 해. 잘못된 한 달은 아니었어. 함께한 일과 사람들의 "
                           "이름은 남기고 갈게.",
                     paper,
-                    3);
+                    2);
         sprintf_s(line,
                   "결과  %s   ·   정착 기준: 적응도 60 이상, 연속 7일 유지",
                   game::OutcomeName(g_Life.outcome));
-        UiText(180, 466, line, gold, 920);
+        UiText(180, 490, line, gold, 920);
         UiText(180,
-               520,
+               542,
                g_Life.outcome == game::StayOutcome::Settled ? "[1] 현재 인물로 계속 생활"
                                                             : "[1] 남긴 기록 돌아보기",
                paper);
-        UiText(180, 558, "[2] 10년 뒤 다음 체류자 맞이", guideColor);
+        UiText(180, 581, "[2] 10년 뒤 다음 체류자 맞이    ·    [T]로 이 결과를 다시 확인할 수 있습니다", guideColor,920);
         return true;
     }
     if (lifeJournalOpen)
@@ -223,10 +235,6 @@ bool DrawLifeModal()
                 UiText(200, y + 18, line, guideColor, 900);
             }
         }
-        if (lifeJournalTab != 3 && !g_Life.memories.empty())
-        {
-            UiParagraph(180, 560, 920, g_Life.memories.back().text.c_str(), guideColor, 2, 24);
-        }
         UiText(180,
                622,
                g_Life.outcome == game::StayOutcome::Visiting
@@ -240,6 +248,7 @@ bool DrawLifeModal()
     {
         Panel(640, 350, 1000, 520);
         const int i = socialNpc;
+        if(i==1 || i==2) UiText(180,555,i==1?"[5] 종묘점 씨앗 구매":"[5] 상회 가구 구매",gold,920);
         UiText(180, 148, ResidentDisplayName(i), gold, 920);
         sprintf_s(line,
                   "%d세 · 호감 %d · 신뢰 %d · 친숙함 %d   /   %s",

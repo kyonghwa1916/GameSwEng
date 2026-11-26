@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="소스 파일">
@@ -13,12 +13,9 @@
       <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
       <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
     </Filter>
-    <Filter Include="소스 파일\Shaders">
-      <UniqueIdentifier>{aa86e47f-445f-4440-9a76-173363b46c4e}</UniqueIdentifier>
-    </Filter>
-  </ItemGroup>
+</ItemGroup>
   <ItemGroup>
-    <Text Include="ReadMe.txt" />
+    <None Include="..\README.md" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Actor.h">
@@ -62,6 +59,8 @@
     </ClInclude>
     <ClInclude Include="CharacterRig.h"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="StylizedRenderer.h"><Filter>헤더 파일</Filter></ClInclude>
+    <ClInclude Include="EnvironmentGameplay.inl" />
+    <ClInclude Include="HomeEconomy.h" />
     <ClInclude Include="WorldLayout.h"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="StylizedVillage.inl"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="stdafx.h">
@@ -70,10 +69,7 @@
     <ClInclude Include="targetver.h">
       <Filter>헤더 파일</Filter>
     </ClInclude>
-    <ClInclude Include="Renderer.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
-  </ItemGroup>
+</ItemGroup>
   <ItemGroup>
     <ClCompile Include="Actor.cpp">
       <Filter>소스 파일</Filter>
@@ -120,14 +116,6 @@
     </None>
     <None Include="monitoring\dashboard.js">
       <Filter>리소스 파일</Filter>
-    </None>
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="Shaders\SolidRect.fs">
-      <Filter>소스 파일\Shaders</Filter>
-    </None>
-    <None Include="Shaders\SolidRect.vs">
-      <Filter>소스 파일\Shaders</Filter>
     </None>
   </ItemGroup>
 </Project>

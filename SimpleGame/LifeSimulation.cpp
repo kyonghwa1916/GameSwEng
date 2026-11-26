@@ -135,7 +135,7 @@ LifeSimulation::LifeSimulation()
     {
         residents[i].birthYear = year - ResidentDefinitions()[i].initialAge;
     }
-    Remember("arrival",
+    EmitEvent("arrival",
              -1,
              "첫 체류자가 한 달 살기를 시작했습니다. 이전 생활도, 새로운 관계도 삶의 일부입니다.");
 }
@@ -206,17 +206,21 @@ std::string LifeSimulation::LegacyLine(int i) const
     return "잘한 일이 없어도 안부를 나눌 수 있어요. 오늘은 어떤 하루였나요?";
 }
 
-void LifeSimulation::Remember(const std::string &kind,
+void LifeSimulation::EmitEvent(const std::string &kind,
                               int resident,
                               const std::string &text,
                               int character)
 {
-    memories.push_back(
-        {++memorySequence, year, day, character > 0 ? character : activeId, resident, kind, text});
-    if (memories.size() > 128)
-    {
-        memories.erase(memories.begin());
-    }
+    pendingEvents_.push_back(
+        {character > 0 ? character : activeId, resident, kind, text});
+    if (pendingEvents_.size() > 128) pendingEvents_.erase(pendingEvents_.begin());
+}
+
+std::vector<LifeEvent> LifeSimulation::TakeEvents()
+{
+    std::vector<LifeEvent> result;
+    result.swap(pendingEvents_);
+    return result;
 }
 
 void LifeSimulation::ChangeBond(int i, int affinity, int trust, int familiarity)
@@ -281,7 +285,7 @@ bool LifeSimulation::Socialize(int i, SocialAction action, std::string &message)
     message += " (호감 +" + std::to_string(bond.affinity - beforeBond.affinity) + ", 신뢰 +" +
                std::to_string(bond.trust - beforeBond.trust) + ", 친숙함 +" +
                std::to_string(bond.familiarity - beforeBond.familiarity) + ")";
-    Remember("relationship", i, ResidentName(i) + ": " + message);
+    EmitEvent("relationship", i, ResidentName(i) + ": " + message);
     return true;
 }
 
@@ -322,7 +326,7 @@ bool LifeSimulation::TendFarm(std::string &message)
         message = "오늘의 텃밭 돌봄은 마쳤어요. 다른 일을 하거나 쉬어도 괜찮습니다.";
         return false;
     }
-    Remember("farming", -1, message);
+    EmitEvent("farming", -1, message);
     return true;
 }
 
@@ -337,7 +341,7 @@ bool LifeSimulation::Rest(std::string &message)
     adaptation = ClampStat(adaptation + 1);
     message =
         "오늘 감당한 일만큼 쉬었습니다. 적응도 +1. 시간이 자동으로 다음 날로 넘어가지는 않습니다.";
-    Remember("rest", -1, message);
+    EmitEvent("rest", -1, message);
     return true;
 }
 
@@ -355,7 +359,7 @@ bool LifeSimulation::CompleteStep(int quest, int step, int participant)
         ChangeBond(participant, 1, 2, 2);
     }
     adaptation = ClampStat(adaptation + 1);
-    Remember("cooperation",
+    EmitEvent("cooperation",
              quest,
              ResidentName(quest) + " 님과 작은 약속을 하나 지켰습니다. 신뢰가 쌓였습니다.");
     return true;
@@ -371,7 +375,7 @@ bool LifeSimulation::CompleteRequest(int quest)
     communityProjects |= 1 << quest;
     ChangeBond(quest, 8, 8, 4);
     adaptation = ClampStat(adaptation + 3);
-    Remember("community_project",
+    EmitEvent("community_project",
              quest,
              ResidentName(quest) +
                  " 님과 마친 일이 마을에 남았습니다. 다음 체류자도 이 변화를 만납니다.");
@@ -385,7 +389,7 @@ bool LifeSimulation::RecordChoice(int quest, int value)
         return false;
     }
     choices[quest] = worldChoices[quest] = value;
-    Remember("legacy_choice",
+    EmitEvent("legacy_choice",
              quest,
              "체류자 " + std::to_string(activeId) + "의 선택 " + std::to_string(value) +
                  "을 마을 기록에 남겼습니다.");
@@ -402,7 +406,7 @@ void LifeSimulation::AgeWorld(bool includeActive)
             const int deathYear = residents[i].birthYear + definition.lifespan;
             memorials.push_back(
                 {i, residents[i].generation, residents[i].birthYear, deathYear, BondScore(i)});
-            Remember("natural_death",
+            EmitEvent("natural_death",
                      i,
                      ResidentName(i) + " 님이 " + std::to_string(deathYear) +
                          "년 노환으로 세상을 떠났습니다. 함께한 기록은 지우지 않습니다.");
@@ -410,7 +414,7 @@ void LifeSimulation::AgeWorld(bool includeActive)
             residents[i].birthYear = deathYear - 32;
             bonds[i] = SocialBond{};
             bonds[i].generation = residents[i].generation;
-            Remember("succession",
+            EmitEvent("succession",
                      i,
                      ResidentName(i) +
                          " 님이 이전 주민의 일을 이어받았습니다. 개인적인 친밀도는 새로 쌓습니다.");
@@ -421,7 +425,7 @@ void LifeSimulation::AgeWorld(bool includeActive)
         if (character.deathYear < 0 && year - character.birthYear >= 85)
         {
             character.deathYear = character.birthYear + 85;
-            Remember("character_death",
+            EmitEvent("character_death",
                      -1,
                      "이전 체류자 " + std::to_string(character.id) +
                          "가 노환으로 세상을 떠났습니다. 정착·귀환과 선택 기록은 보존합니다.",
@@ -432,7 +436,7 @@ void LifeSimulation::AgeWorld(bool includeActive)
     {
         outcome = StayOutcome::Deceased;
         callPending = true;
-        Remember("character_death",
+        EmitEvent("character_death",
                  -1,
                  "현재 인물의 생애가 마무리되었습니다. 다음 이웃에게 이야기를 이어 주세요.");
     }
@@ -452,7 +456,7 @@ void LifeSimulation::FinishDay()
         outcome =
             adaptation >= 60 && stableDays >= 7 ? StayOutcome::Settled : StayOutcome::Returned;
         callPending = true;
-        Remember("stay_result",
+        EmitEvent("stay_result",
                  -1,
                  outcome == StayOutcome::Settled
                      ? "한 달을 마쳤습니다. 적응도 60 이상을 7일 이상 유지해 정착했습니다."
@@ -466,7 +470,7 @@ void LifeSimulation::FinishDay()
     {
         bond.dailyMask = 0;
     }
-    Remember("day",
+    EmitEvent("day",
              -1,
              "한 달 살기 " + std::to_string(day) +
                  "일차입니다. 안부와 돌봄의 기록을 새로 시작합니다.");
@@ -562,19 +566,19 @@ bool LifeSimulation::NextCharacter(std::string &message)
         }
     }
     message = "10년 뒤, 새로운 체류자가 도착했습니다. 이전 인물의 삶과 마을의 변화는 이어집니다.";
-    Remember("arrival", -1, message);
+    EmitEvent("arrival", -1, message);
     return true;
 }
 
 void LifeSimulation::Write(std::ostream &out) const
 {
-    out << "LIFE2\n"
+    out << "LIFE3\n"
         << year << ' ' << calendarDay << ' ' << day << ' ' << activeId << ' ' << birthYear << ' '
         << arrivalYear << ' ' << adaptation << ' ' << stableDays << ' ' << std::setprecision(17)
         << daySeconds << ' ' << stableSeconds << ' ' << int(outcome) << ' ' << callPending << '\n'
         << plantedDay << ' ' << wateredDay << ' ' << waterings << ' ' << harvests << ' '
         << lastRestDay << ' ' << dailyContacts << ' ' << totalContacts << ' ' << communityProjects
-        << ' ' << memorySequence << '\n';
+        << '\n';
     for (int i = 0; i < ResidentCount; ++i)
     {
         const auto &bond = bonds[i];
@@ -606,13 +610,6 @@ void LifeSimulation::Write(std::ostream &out) const
         out << record.resident << ' ' << record.generation << ' ' << record.birthYear << ' '
             << record.deathYear << ' ' << record.bondAtDeath << '\n';
     }
-    out << memories.size() << '\n';
-    for (const auto &memory : memories)
-    {
-        out << memory.id << ' ' << memory.year << ' ' << memory.day << ' ' << memory.character
-            << ' ' << memory.resident << ' ' << std::quoted(memory.kind) << ' '
-            << std::quoted(memory.text) << '\n';
-    }
 }
 
 bool LifeSimulation::Read(std::istream &in)
@@ -620,7 +617,7 @@ bool LifeSimulation::Read(std::istream &in)
     LifeSimulation next;
     std::string tag;
     int result, call;
-    if (!(in >> tag) || tag != "LIFE2" ||
+    if (!(in >> tag) || (tag != "LIFE2" && tag != "LIFE3") ||
         !(in >> next.year >> next.calendarDay >> next.day >> next.activeId >> next.birthYear >>
           next.arrivalYear >> next.adaptation >> next.stableDays >> next.daySeconds >>
           next.stableSeconds >> result >> call))
@@ -644,11 +641,12 @@ bool LifeSimulation::Read(std::istream &in)
     next.outcome = StayOutcome(result);
     next.callPending = call != 0;
     if (!(in >> next.plantedDay >> next.wateredDay >> next.waterings >> next.harvests >>
-          next.lastRestDay >> next.dailyContacts >> next.totalContacts >> next.communityProjects >>
-          next.memorySequence))
+          next.lastRestDay >> next.dailyContacts >> next.totalContacts >> next.communityProjects))
     {
         return false;
     }
+    std::uint64_t legacySequence = 0;
+    if (tag == "LIFE2" && !(in >> legacySequence)) return false;
     if (next.plantedDay < -1 || next.plantedDay > next.day || next.wateredDay < -1 ||
         next.wateredDay > next.day || next.waterings < 0 || next.waterings > next.day ||
         next.harvests < 0 || next.harvests > next.day || next.lastRestDay < -1 ||
@@ -743,28 +741,25 @@ bool LifeSimulation::Read(std::istream &in)
         }
         next.memorials.push_back(record);
     }
-    if (!(in >> count) || count > 128)
+    // Consume and discard the obsolete trailing archive in version 2 saves.
+    // It is neither installed into live state nor written by version 3.
+    if (tag == "LIFE2")
     {
-        return false;
-    }
-    next.memories.clear();
-    std::uint64_t previous = 0;
-    for (std::size_t i = 0; i < count; ++i)
-    {
-        LifeMemory memory;
-        if (!(in >> memory.id >> memory.year >> memory.day >> memory.character >> memory.resident >>
-              std::quoted(memory.kind) >> std::quoted(memory.text)) ||
-            memory.id <= previous || memory.id > next.memorySequence || memory.year > next.year ||
-            memory.year < 2026 || memory.day < 1 || memory.character < 1 ||
-            memory.character > next.activeId || memory.resident < -1 ||
-            memory.resident >= ResidentCount || memory.kind.size() > 64 ||
-            memory.text.size() > 4096)
+        if (!(in >> count) || count > 128) return false;
+        std::uint64_t previous = 0;
+        for (std::size_t i = 0; i < count; ++i)
         {
-            return false;
+            std::uint64_t id;
+            int year, day, character, resident;
+            std::string kind, text;
+            if (!(in >> id >> year >> day >> character >> resident >> std::quoted(kind) >> std::quoted(text)) ||
+                id <= previous || id > legacySequence || year < 2026 || year > next.year ||
+                day < 1 || character < 1 || character > next.activeId || resident < -1 ||
+                resident >= ResidentCount || kind.size() > 64 || text.size() > 4096) return false;
+            previous = id;
         }
-        previous = memory.id;
-        next.memories.push_back(memory);
     }
+    next.pendingEvents_.clear();
     *this = std::move(next);
     return true;
 }
@@ -773,7 +768,7 @@ std::string LifeSimulation::ToJson() const
 {
     std::ostringstream out;
     out.imbue(std::locale::classic());
-    out << "{\"schemaVersion\":1,\"timePolicy\":\"online-active-only\",\"secondsPerDay\":120,"
+    out << "{\"schemaVersion\":2,\"timePolicy\":\"online-active-only\",\"secondsPerDay\":120,"
            "\"year\":"
         << year << ",\"calendarDay\":" << calendarDay << ",\"day\":" << day
         << ",\"daySeconds\":" << daySeconds << ",\"activeCharacterId\":" << activeId
@@ -856,20 +851,7 @@ std::string LifeSimulation::ToJson() const
             << ",\"birthYear\":" << record.birthYear << ",\"deathYear\":" << record.deathYear
             << ",\"cause\":\"노환\",\"alive\":false,\"bondAtDeath\":" << record.bondAtDeath << '}';
     }
-    out << "],\"memories\":[";
-    for (std::size_t i = 0; i < memories.size(); ++i)
-    {
-        if (i)
-        {
-            out << ',';
-        }
-        const auto &memory = memories[i];
-        out << "{\"id\":" << memory.id << ",\"year\":" << memory.year << ",\"day\":" << memory.day
-            << ",\"characterId\":" << memory.character << ",\"residentId\":" << memory.resident
-            << ",\"kind\":" << JsonString(memory.kind) << ",\"text\":" << JsonString(memory.text)
-            << '}';
-    }
-    out << "],\"lastMemoryId\":" << memorySequence << '}';
+    out << "]}";
     return out.str();
 }
 } // namespace game

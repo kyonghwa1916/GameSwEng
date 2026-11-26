@@ -44,21 +44,6 @@ void DrawStylizedVillage()
         {
             add("grass_patch", side * 3.2f, -2.5f, .014f, 4.1f, 2.8f, 1);
             add("path", side * 1.6f, -3.35f, .02f, 3.2f, .30f, 1);
-            for (int k = 0; k < 4; ++k)
-            {
-                auto &t = add("tree",
-                              side * (5.86f + (k % 2) * .12f),
-                              -3.5f + k * 2.4f,
-                              0,
-                              .85f,
-                              .85f,
-                              .85f + (k % 3) * .08f);
-                t.yaw = k * .73f + side;
-            }
-            for (int k = 0; k < 4; ++k)
-            {
-                add("tree", side * (.8f + k * 1.35f), 4.65f, 0, .75f, .8f, .85f + (k % 2) * .12f);
-            }
             for (int k = 0; k < 3; ++k)
             {
                 add("bush", side * (4.6f + k * .36f), -3.85f, 0, .8f, .9f, .8f);
@@ -67,8 +52,29 @@ void DrawStylizedVillage()
             }
         }
         // Exactly the existing solid footprints: west [-480,-75], east [75,480], Y [155,305].
-        add(map == 0 ? "hall" : "shop", -2.775f, 1.55f);
+        auto drawRoom=[&](int room,float shift) {
+            origin.x+=shift;
+            add("room_floor",-2.775f,2.30f);
+            auto &walls=add("room_walls",-2.775f,2.30f);
+            walls.r=room!=1?.86f:1.06f;walls.g=room!=1?1.04f:1.f;walls.b=room!=1?.91f:.86f;
+            if(room!=2 || homeEconomy.Owns(4)) add("room_rug",-2.775f,1.94f);
+            for(const auto &f:roomFurniture) if(f.room==room && RoomFurnitureVisible(f)) add(f.mesh,f.center.x/100,f.center.y/100);
+            add("room_window",-2.8f,3.02f,.68f);
+            if(room!=2) add("flowers",-4.2f,2.78f,.85f,.35f,.35f,.35f);
+            if(room!=2 || homeEconomy.Owns(8)) add("lamp",-1.02f,2.5f,0,.5f,.5f,.65f);
+            add("marker",-2.775f,1.65f,.03f,.25f,.25f,.25f);
+            origin.x-=shift;
+        };
+        if(interiorMap==map && map<2) drawRoom(map,0);
+        else add(map==0?"hall":"shop",-2.775f,1.55f);
+        if(map==0 && interiorMap==2) drawRoom(2,555);
+        if(map==0 || map==1) {
+            auto &door=add("marker",-2.775f,1.25f,.03f,.32f,.32f,.32f);
+            door.r=.5f;door.g=1.1f;door.b=.7f;
+            add("sign",-2.775f,1.05f,0,.65f,.65f,.65f);
+        }
         auto &east = add(map == 4 ? "hall" : "shop", 2.775f, 1.55f);
+        if(map==0 && interiorMap==2) east.sx=east.sy=east.sz=.001f;
         east.r = map == 1 ? 1.05f : .98f;
         east.g = map == 1 ? .93f : 1.03f;
         east.b = .95f;
@@ -98,7 +104,7 @@ void DrawStylizedVillage()
             previous[i] = p;
             person.yaw = headings[i];
             person.walk = npcWalking[i] ? 1.f : 0.f;
-            person.phase = static_cast<float>(glfwGetTime()) * 9 + i;
+            person.phase = static_cast<float>(glfwGetTime()) * 9 * residentMovement[i].speed / 42.f + i;
             if (g_Life.residents[i].generation > 0)
             {
                 person.r = .96f;
@@ -112,6 +118,8 @@ void DrawStylizedVillage()
         }
         if (map == 0)
         {
+            add("sign",1.6f,1.45f,0,.6f,.6f,.6f);
+            add("sign",2.775f,1.05f,0,.6f,.6f,.6f);
             add("clock", 0, 2.6f);
             if (tutorialStage >= 8)
             {
@@ -127,7 +135,7 @@ void DrawStylizedVillage()
                     {
                         for (int col = 0; col < 4; ++col)
                         {
-                            add(ready ? "radish" : "sprout",
+                            add(ready ? (homeEconomy.plantedCrop==1?"squash":"radish") : "sprout",
                                 kLifeFarm.x / 100 - .30f + col * .20f,
                                 kLifeFarm.y / 100 - .1f + row * .2f,
                                 .1f,
@@ -137,8 +145,9 @@ void DrawStylizedVillage()
                         }
                     }
                 }
-                add("bench", kLifeHome.x / 100, kLifeHome.y / 100);
+
             }
+            add("bench", kLifeHome.x / 100, kLifeHome.y / 100);
             add("sign", -.75f, 2.15f, 0, .75f, .75f, .75f);
         }
         if (map == 1)
@@ -156,10 +165,6 @@ void DrawStylizedVillage()
         }
         if (map == 3)
         {
-            for (int x = -1; x <= 1; ++x)
-            {
-                add("tree", x * 1.5f, 3.55f, 0, .73f, .73f, .75f);
-            }
             add("bench", 2.7f, 1.05f);
         }
         if (map == 4 || map == 2)
@@ -208,6 +213,11 @@ void DrawStylizedVillage()
         }
     }
     origin = {};
+    for(const auto &tree:game::WorldTrees())
+    {
+        auto &t=add("tree",tree.position.x/100,tree.position.y/100,0,tree.sx,tree.sy,tree.sz);
+        t.yaw=tree.yaw;
+    }
     add("path", 0, 0, .021f, 42, .76f, 1);
     add("path", 0, 0, .022f, .76f, 36, 1);
     // Meadow lanes join the old roads without changing any existing building lot.
@@ -228,13 +238,6 @@ void DrawStylizedVillage()
     }
     for (int side : {-1, 1})
     {
-        for (int n = -8; n <= 8; ++n)
-        {
-            add("tree", side * 22.5f, n * 2.1f, 0, .85f, .9f, 1.0f);
-            add("tree", n * 2.5f, side * 19.5f, 0, .9f, .85f, 1.05f);
-            add("tree", side * 24.5f, n * 2.1f + .8f, 0, 1, 1, 1.1f);
-            add("tree", n * 2.5f + .8f, side * 21.5f, 0, 1, 1, 1.1f);
-        }
         for (int n = -9; n <= 9; ++n)
         {
             auto &fence = add("boundary_fence", side * 21.3f, n * 2.f);
@@ -249,21 +252,23 @@ void DrawStylizedVillage()
     static float playerHeading = 0;
     const float dx = (keys['d'] ? 1.f : 0) - (keys['a'] ? 1.f : 0),
                 dy = (keys['w'] ? 1.f : 0) - (keys['s'] ? 1.f : 0);
-    if (dx || dy)
+    if ((dx || dy) && seatedBench<0 && seatBlend==0)
     {
         playerHeading = std::atan2(dx, -dy);
     }
-    player.yaw = playerHeading;
-    player.walk = (dx || dy) ? 1.f : 0.f;
+    player.yaw = seatBlend>0 ? 0 : playerHeading;
+    player.sit = seatBlend;
+    player.walk = (dx || dy) && seatBlend==0 ? 1.f : 0.f;
     player.phase = static_cast<float>(glfwGetTime()) * 10;
-    NavigationGoal goal;
-    if (CurrentNavigation(goal))
-    {
-        auto &beacon =
-            add("marker", goal.position.x / 100, goal.position.y / 100, .02f, .45f, .45f, .45f);
-        beacon.r = 1.3f;
-        beacon.g = 1.05f;
-        beacon.b = .6f;
+    if(interiorMap<0) {
+    // A distant, camera-relative sky body uses the same continuous clock as shadows.
+    const float skyAngle=(clockTime-6)*3.14159265f/12;
+    const bool night=std::sin(skyAngle)<0;
+    const float skySign=night?-1.f:1.f;
+    const float skySize=(std::max)(.001f,.65f*(std::min)(1.f,std::fabs(std::sin(skyAngle))*8));
+    auto &sky=add(night?"moon":"sun",g_PlayerX/100+std::cos(skyAngle)*skySign*3.5f,
+                  g_PlayerY/100-1.5f,1.3f+std::fabs(std::sin(skyAngle))*1.7f,skySize,skySize,skySize);
+    sky.glow=1;sky.r=night?.72f:1.f;sky.g=night?.81f:.81f;sky.b=night?1.f:.32f;
     }
     g_StylizedRenderer.Render(scene,
                               g_SceneFramebuffer,
@@ -272,5 +277,5 @@ void DrawStylizedVillage()
                               g_PlayerX / 100,
                               g_PlayerY / 100,
                               clockTime,
-                              rain);
+                              rain,interiorMap>=0?(interiorMap!=2 || homeEconomy.Owns(8)?.8f:.35f):0.f);
 }

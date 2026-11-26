@@ -57,7 +57,7 @@ void RefreshMonitoring(bool force)
     snapshot.tutorialPage = tutorialPage;
     snapshot.journalOpen = journal;
     snapshot.modalOpen =
-        LifeModal() || QuestModal() || tutorialPage >= 0 || memoryView >= 0 || pendingChoice >= 0;
+        LifeModal() || QuestModal() || tutorialPage >= 0 || pendingChoice >= 0;
     snapshot.resetPending = confirmReset;
     snapshot.helpOpen = helpOpen;
     snapshot.exitPending = confirmExit;
@@ -71,7 +71,16 @@ void RefreshMonitoring(bool force)
         snapshot.navigationLabel = navigation.label;
     }
     snapshot.notice = notice;
-    if (nextCharacterPrompt)
+    if(shopOpen>=0) {
+        snapshot.speaker=shopOpen==0?"마을상회":"종묘점";
+        snapshot.objective="숫자 키로 구매 · ESC 닫기";
+        snapshot.dialogue="보유 화폐 "+std::to_string(coins);
+        for(int i=0;i<(shopOpen==0?5:2);++i) {
+            const auto &item=shopOpen==0?homeProducts[i]:seedProducts[i];
+            snapshot.options.push_back(std::string(item.name)+" · "+std::to_string(item.price)+" 화폐");
+        }
+    }
+    else if (nextCharacterPrompt)
     {
         snapshot.objective = "10년 뒤의 새 체류자를 맞을지 확인";
         snapshot.dialogue =

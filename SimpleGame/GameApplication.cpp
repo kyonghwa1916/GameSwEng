@@ -21,6 +21,8 @@
 #include "RuntimePaths.h"
 #include "WorldMonitor.h"
 #include "LifeSimulation.h"
+#include "HomeEconomy.h"
+#include "GameAudio.h"
 #include "StylizedRenderer.h"
 #include <sstream>
 #include <iomanip>
@@ -58,11 +60,12 @@ GLuint g_SceneTexture = 0;
 game::FrameProfiler g_FrameProfiler;
 game::WorldMonitor g_WorldMonitor;
 game::LifeSimulation g_Life;
+game::GameAudio g_Audio;
 void RefreshMonitoring(bool force = false);
 void ResetMonitorObservations();
 void BeginRemoteInput();
 void EndRemoteInput();
-void FlushLifeMemories();
+void PublishLifeEvents();
 std::string MonitorNpcId(int index);
 std::string MonitorMonsterId(int index);
 game::BatchRenderer g_BatchRenderer;
@@ -112,7 +115,6 @@ layout(location = 0) out vec4 FragColor;
 uniform sampler2D u_Scene;
 uniform vec2 u_InvResolution;
 uniform float u_Exposure;
-uniform float u_Memory;
 uniform float u_Effects;
 uniform float u_Shade;
 
@@ -124,7 +126,6 @@ void main()
     color = pow(color,vec3(1.0/2.2));
     color = mix(color,color*vec3(1.018,1.005,.98),u_Effects*.35);
     float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
-    color = mix(color, vec3(luminance), u_Memory * 0.85);
     FragColor = vec4(color * u_Shade, 1.0);
 }
 )";
@@ -308,16 +309,12 @@ void ApplyPostProcess()
                 1.0f / kWindowWidth,
                 1.0f / kWindowHeight);
     glUniform1f(glGetUniformLocation(g_PostProcessProgram, "u_Exposure"), 1.0f);
-    glUniform1f(glGetUniformLocation(g_PostProcessProgram, "u_Memory"),
-                InMemoryScene() ? 1.0f : 0.0f);
     glUniform1f(glGetUniformLocation(g_PostProcessProgram, "u_Effects"), postFx ? 1.0f : 0.0f);
     const bool reading = tutorialStage < 8 && tutorialPage >= 0;
-    const bool modal = QuestModal() || journal || memoryView >= 0 || pendingChoice >= 0 ||
+    const bool modal = QuestModal() || journal || pendingChoice >= 0 ||
                        helpOpen || confirmReset || confirmExit || LifeModal();
     glUniform1f(glGetUniformLocation(g_PostProcessProgram, "u_Shade"),
-                reading ? .82f
-                : modal ? .74f
-                        : 1.f);
+                (reading ? .82f : modal ? .74f : 1.f) * (1-doorFade*.9f));
 
     GLint position = glGetAttribLocation(g_PostProcessProgram, "a_Position");
     glEnableVertexAttribArray(position);
@@ -336,7 +333,6 @@ void RenderScene()
     context.tutorial = tutorialStage;
     context.rain = rain;
     context.postFx = postFx;
-    context.memory = InMemoryScene();
     context.width = g_FramebufferWidth;
     context.height = g_FramebufferHeight;
     using Clock = std::chrono::steady_clock;
@@ -378,6 +374,12 @@ void RenderScene()
     g_FrameProfiler.EndFrame(g_BatchRenderer.Stats(), g_MeshCache.Stats(), context);
 }
 
+double LifeElapsedForFrame(double elapsed)
+{
+    // A slow active frame must still tick. Bound suspend gaps without offline catch-up.
+    return std::isfinite(elapsed) && elapsed>0 ? (std::min)(2.0,elapsed) : 0;
+}
+
 void Idle()
 {
     double now = glfwGetTime();
@@ -385,8 +387,8 @@ void Idle()
     float dt = static_cast<float>((std::min)(0.05, elapsed));
     g_PreviousFrameTime = now;
     // A long frame affects movement stability differently from an online life clock.
-    // Gaps over two seconds represent suspension/inactivity, not offline catch-up.
-    g_LifeFrameSeconds = elapsed <= 2 ? elapsed : 0;
+    // Minimized windows reset the baseline in the main loop.
+    g_LifeFrameSeconds = LifeElapsedForFrame(elapsed);
     g_Scene.Update(0);
     BeginRemoteInput();
     g_Scene.Update(dt);
@@ -398,6 +400,12 @@ void Idle()
 void KeyInput(unsigned char key, int, int)
 {
     g_Scene.Update(0);
+    if(HandlePresentationInput(key)) return;
+
+    if(key=='m' || key=='M') {
+        ShowLifeMessage(g_Audio.ToggleMute()?"소리를 껐습니다. [M] 다시 켜기":"BGM과 효과음을 켰습니다. [M] 음소거",false);
+        return;
+    }
 
     if (key >= 'A' && key <= 'Z')
     {
@@ -439,8 +447,16 @@ void KeyInput(unsigned char key, int, int)
     {
         return;
     }
+    if(key=='\t' && !LifeModal() && !QuestModal()) {
+        journal=!journal; std::fill(std::begin(keys),std::end(keys),false); return;
+    }
+    if(journal && key==27) { journal=false; return; }
+    if(journal && tutorialStage<8) return;
     if (tutorialStage < 8)
     {
+        if(tutorialPage<0 && !journal && (key=='e' || key==' ')) {
+            if(TryLifeInteract()) return;
+        }
         if (key == ' ')
         {
             TutorialInteract();
@@ -482,10 +498,6 @@ void KeyInput(unsigned char key, int, int)
         {
             journal = false;
         }
-        else if (memoryView >= 0)
-        {
-            memoryView = -1;
-        }
         else if (pendingChoice >= 0)
         {
             pendingChoice = -1;
@@ -507,17 +519,12 @@ void KeyInput(unsigned char key, int, int)
         if (key >= '1' && key <= '7')
         {
             tracked = key - '1';
-            if (progress[tracked].stage >= 2)
-            {
-                memoryView = tracked;
-                journal = false;
-            }
         }
         return;
     }
     if (key == ' ')
     {
-        if (memoryView < 0 && pendingChoice < 0 && TryLifeInteract())
+        if (pendingChoice < 0 && TryLifeInteract())
         {
             return;
         }
@@ -528,7 +535,7 @@ void KeyInput(unsigned char key, int, int)
     {
         QuestChoice(key - '0');
     }
-    if (memoryView >= 0 || pendingChoice >= 0)
+    if (pendingChoice >= 0)
     {
         return;
     }
@@ -544,6 +551,12 @@ void KeyInput(unsigned char key, int, int)
 
 void SpecialKeyInput(int key, int, int)
 {
+    if(key==GLFW_KEY_F2) {
+        if(confirmExit || confirmReset) return;
+        demoMenuOpen=!demoMenuOpen;helpOpen=false;
+        std::fill(std::begin(keys),std::end(keys),false);return;
+    }
+    if(demoMenuOpen) return;
     if (key == GLFW_KEY_F1)
     {
         helpOpen = !helpOpen;
@@ -633,7 +646,7 @@ void BeginRemoteInput()
         g_RemoteActive = true;
         g_RemoteEnd = Clock::now() + std::chrono::milliseconds(g_RemoteCommand.durationMs);
     }
-    if (confirmReset || confirmExit || helpOpen)
+    if (confirmReset || confirmExit || helpOpen || demoMenuOpen)
     {
         g_WorldMonitor.FinishCommand(
             g_RemoteCommand.id,
@@ -660,8 +673,9 @@ void BeginRemoteInput()
         // Escape can save and exit the game. Cancel only closes in-game panels.
         ClearQuestModal();
         journal = lifeJournalOpen = nextCharacterPrompt = false;
+        shopOpen=-1;
         socialNpc = -1;
-        memoryView = pendingChoice = -1;
+        pendingChoice = -1;
     }
     else
     {
@@ -961,6 +975,7 @@ int RunGame(int argc, char **argv)
     g_PlayerY = 0;
     LoadWorld();
     InitializeScene();
+    g_FrameProfiler.Event(g_Audio.Initialize()?"audio=original_score_winmm":"audio=unavailable_silent_fallback");
     RefreshMonitoring(true);
     wchar_t monitorPortText[16] = {};
     unsigned short monitorPort = 8765;
@@ -998,15 +1013,18 @@ int RunGame(int argc, char **argv)
         if (g_FramebufferWidth <= 0 || g_FramebufferHeight <= 0 ||
             glfwGetWindowAttrib(g_Window, GLFW_ICONIFIED))
         {
+            g_Audio.Suspend(true);
             glfwWaitEventsTimeout(0.05);
             g_PreviousFrameTime = glfwGetTime();
             continue;
         }
+        g_Audio.Suspend(!glfwGetWindowAttrib(g_Window,GLFW_FOCUSED));
         Idle();
         RenderScene();
     }
 
     g_WorldMonitor.Stop();
+    g_Audio.Shutdown();
     ReleaseRenderer();
     glfwDestroyWindow(g_Window);
     g_Window = nullptr;

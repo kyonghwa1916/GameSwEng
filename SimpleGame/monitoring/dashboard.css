@@ -131,7 +131,3 @@ pre { max-height: 460px; overflow: auto; background: #10151e; padding: 16px; bor
 .life-record p { margin: 7px 0; }
 .life-record small { color: var(--muted); }
 .life-record.memorial { border-left-color: var(--warm); }
-#life-memories { max-height: 420px; overflow-y: auto; }
-#life-memories li { padding: 12px 0; border-bottom: 1px solid var(--line); }
-#life-memories p { margin: 5px 0; }
-#life-memories small { color: var(--accent); }

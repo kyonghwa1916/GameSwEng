@@ -108,6 +108,25 @@ int main()
         Check(restored.Read(stored), "Valid generation history failed to load");
         Check(restored.ToJson() == world.ToJson(),
               "World, relationships, memorials or history changed after reload");
+        Check(stored.str().find("LIFE3\n")==0,"Save still writes the obsolete archive schema");
+        Check(world.ToJson().find("memories")==std::string::npos &&
+              world.ToJson().find("lastMemoryId")==std::string::npos,
+              "Removed archive data leaked through monitoring JSON");
+        game::LifeSimulation fresh;
+        std::stringstream freshSave; fresh.Write(freshSave);
+        std::string legacy=freshSave.str();
+        legacy.replace(0,5,"LIFE2");
+        const auto statsEnd=legacy.find('\n',legacy.find('\n',legacy.find('\n')+1)+1);
+        legacy.insert(statsEnd," 1");
+        legacy+="1\n1 2026 1 1 -1 \"retired\" \"obsolete_archive_payload\"\n";
+        std::stringstream legacyInput(legacy);
+        game::LifeSimulation upgraded;
+        Check(upgraded.Read(legacyInput),"Version 2 archive could not be consumed during migration");
+        std::stringstream upgradedSave; upgraded.Write(upgradedSave);
+        Check(upgradedSave.str()==freshSave.str(),"Legacy archive was retained in the new save");
+        Check(upgraded.TakeEvents().empty(),"Loading old archive replayed retired events");
+        Check(!fresh.TakeEvents().empty() && fresh.TakeEvents().empty(),
+              "Live events are not consumed exactly once");
         const auto before = restored.ToJson();
         std::stringstream truncated("LIFE2 2026 0 1");
         Check(!restored.Read(truncated) && restored.ToJson() == before,

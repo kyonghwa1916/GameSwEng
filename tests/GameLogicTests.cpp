@@ -23,10 +23,10 @@ void Press(unsigned char key)
     g_Scene.Update(0);
 }
 
-void WalkTo(float x, float y)
+void WalkTo(float x, float y, float tolerance=3)
 {
     int frames = 0;
-    while (std::hypot(g_PlayerX - x, g_PlayerY - y) > 3 && frames++ < 1200)
+    while (std::hypot(g_PlayerX - x, g_PlayerY - y) > tolerance && frames++ < 1200)
     {
         keys['a'] = g_PlayerX > x + 2;
         keys['d'] = g_PlayerX < x - 2;
@@ -35,6 +35,7 @@ void WalkTo(float x, float y)
         g_Scene.Update(1.f / 60);
     }
     std::fill(std::begin(keys), std::end(keys), false);
+    if(frames>=1200) std::fprintf(stderr,"Walk target %.1f %.1f; stopped %.1f %.1f; chapter %d\n",x,y,g_PlayerX,g_PlayerY,tutorialStage);
     Check(frames < 1200, "Walking route blocked");
 }
 
@@ -77,7 +78,7 @@ void CloseResult(int choice)
 {
     for (int i = 0; i < 10; ++i)
     {
-        if (acceptedQuest >= 0 || readQuest >= 0 || memoryView >= 0)
+        if (acceptedQuest >= 0 || readQuest >= 0)
         {
             Press(' ');
         }
@@ -172,7 +173,9 @@ int main()
         for (int stage = 1; stage <= 5; ++stage)
         {
             Check(tutorialStage == stage, "Unexpected tutorial stage");
-            WalkTo(TutorialX(), TutorialY());
+            WalkTo(g_PlayerX,0);
+            WalkTo(TutorialX(),0);
+            WalkTo(TutorialX(), TutorialY(),34);
             Press(' ');
             Check(tutorialPage == 0, "Tutorial target cannot be interacted with");
             Check(SaveWorld() && LoadWorld(), "Tutorial save/load round trip failed");
@@ -186,7 +189,8 @@ int main()
         Press(' ');
         Check(tutorialStage == 7 && district == 0 && std::abs(g_PlayerX - warpX[0]) < 4,
               "Wayfinding sign unexpectedly teleported or changed the world");
-        WalkTo(TutorialX(), TutorialY());
+        WalkTo(TutorialX(),0);
+        WalkTo(TutorialX(), TutorialY(),34);
         Check(district == 1 && g_PlayerX < -1400,
               "Could not walk continuously into the western neighborhood");
         Press(' ');
@@ -218,10 +222,10 @@ int main()
         }
         Check(g_PlayerY > 305, "Northern building collision teleported player south");
         std::fill(std::begin(keys), std::end(keys), false);
-        Visit(0, -485, 200);
+        Visit(0, -492, 200);
         keys['d'] = keys['w'] = true;
         g_Scene.Update(.05f);
-        Check(g_PlayerX < -480 && g_PlayerY > 200,
+        Check(g_PlayerX < -489 && g_PlayerY > 200,
               "Wall collision failed to slide along free axis");
         std::fill(std::begin(keys), std::end(keys), false);
         std::puts("PASS: first chapter, real movement, reward idempotency and page saves");
@@ -239,8 +243,12 @@ int main()
         }
         Check(g_Life.callPending && g_Life.outcome == game::StayOutcome::Settled,
               "Monthly settlement call failed");
+        Check(SaveWorld() && CopyFileW(SavePath().c_str(),SavePath(L"monthly-result-demo.txt").c_str(),FALSE),
+              "Monthly result fixture could not be saved");
         Press('1');
         Check(!g_Life.callPending, "Settlement call could not be acknowledged");
+        Press('t');Check(g_Life.callPending,"Monthly result cannot be reopened with T");
+        Press('1');
         const int savedCoins = coins;
         Check(SaveWorld(), "Completed game did not save");
         coins = 0;
@@ -279,7 +287,7 @@ int main()
         std::puts("PASS: alternate letter branch and transactional invalid-save rejection");
 
         ClearQuestModal();
-        memoryView = pendingChoice = -1;
+        pendingChoice = -1;
         journal = false;
         Visit(0, kLifeFarm.x, kLifeFarm.y);
         Press('e');
@@ -294,6 +302,36 @@ int main()
         ResetWorld();
         tutorialStage = 8;
         tutorialPage = -1;
+        ResetResidentRoutines();
+        clockTime = 9.5f;
+        Check(ResidentPhase(3)==1 && ResidentPhase(1)==0,
+              "Residents still start their morning walk simultaneously");
+        clockTime = 12;
+        Check(ResidentPhase(2)==2 && ResidentPhase(5)==1,
+              "Residents still share the same lunch schedule");
+        clockTime = 19.2f;
+        Check(ResidentPhase(6)==5 && ResidentPhase(2)==4,
+              "Early and late homecoming schedules did not separate");
+        clockTime = 21;
+        float travel[7] = {};
+        g_LifeFrameSeconds = -1;
+        for(int i=0;i<7;++i) {
+            residentRoutines[i]=ResidentRoutine{};
+            auto &actor=*g_Scene.Find(residents[i].name);
+            const game::Vector2 start{i%2?80.f:-80.f,-60};
+            actor.Position()=start;
+            TickResident(i,actor,.1f);
+            travel[i]=std::hypot(actor.Position().x-start.x,actor.Position().y-start.y);
+            Check(std::fabs(travel[i]-residentMovement[i].speed*.1f)<.01f,
+                  "Resident did not move at their own configured pace");
+            Check(ResidentPause(i,2,0)>ResidentPause(i,0,0),
+                  "Resident lunch does not include a longer rest");
+            for(int j=0;j<i;++j)
+                Check(std::fabs(travel[i]-travel[j])>.01f,"Residents share the same walking pace");
+        }
+        Check(travel[4]>travel[2] && travel[2]>travel[6],
+              "Equipment worker, merchant and elder have no distinct pace");
+        clockTime=8;
         ResetResidentRoutines();
         bool routesClear = true, destinationsClear = true;
         // Exercise every activity/variation, including a route around the entire home.
@@ -482,8 +520,379 @@ int main()
         std::ifstream migrated(SavePath().c_str());
         std::string saveTag;
         migrated >> saveTag;
-        Check(saveTag == "ONEMONTH2",
+        Check(saveTag == "ONEMONTH3",
               "New world did not write the versioned global-coordinate save");
+        migrated.close();
+        Check(MigrateTutorialPage(0,3)==3 && MigrateTutorialPage(0,4)==3,
+              "Removed introduction page did not migrate to the next live page");
+        Check(MigrateTutorialPage(4,1)==1 && MigrateTutorialPage(4,3)==1 && MigrateTutorialPage(4,4)==1,
+              "Removed archive pages did not migrate to journal hand-in");
+        Check(MigrateTutorialPage(7,6)==6 && MigrateTutorialPage(7,8)==7,
+              "Final chapter page migration skipped gameplay instructions");
+        ResetWorld(); tutorialStage=8; tutorialPage=-1;
+        Visit(0,-277.5f,125);
+        Check(TryEnvironmentInteract() && interiorMap==0,"Public building entry failed");
+        Check(!BodyBlocked({-277.5f,180}) && BodyBlocked({-470,200}),"Interior walls failed");
+        Check(BodyBlocked({-295,250}),"Interior furniture failed");
+        Check(SaveWorld(),"Interior save failed");
+        Check(LoadWorld() && interiorMap==-1 && g_PlayerY==125,"Interior save trapped player in wall");
+        Visit(0,-277.5f,125); TryEnvironmentInteract();
+        Check(TryEnvironmentInteract() && interiorMap==-1,"Public building exit failed");
+        Visit(0,95,-122); TryEnvironmentInteract();
+        Check(seatedBench==0,"Bench seating failed");
+        TickEnvironment(.4f);
+        const auto sx=g_PlayerX,sy=g_PlayerY;
+        keys['d']=true; TickWorld(.05f); keys['d']=false;
+        Check(g_PlayerX==sx && g_PlayerY==sy && seatBlend==1,"Seated movement was not suppressed");
+        Check(PersistentPlayerPosition().y==-122,"Seated save point is blocked");
+        TryEnvironmentInteract(); TickEnvironment(.4f);
+        Check(seatedBench==-1 && seatBlend==0 && g_PlayerY==-122,"Stand transition failed");
+        sprintf_s(notice,"temporary regression notice"); TickEnvironment(.01f); TickEnvironment(3.01f);
+        Check(!notice[0],"Notice did not expire after three seconds");
+        g_Life=game::LifeSimulation(); TickLife(60);
+        Check(std::fabs(clockTime-20)<.001f,"Clock is not a full 24-hour cycle");
+        TickLife(60);
+        Check(std::fabs(clockTime-8)<.001f && g_Life.day==2,"Clock day wrap is discontinuous");
+        journal=false; Press('\t'); Check(journal,"Tab did not open current objectives");
+        Press('\t'); Check(!journal,"Tab did not close objectives");
+        std::puts("PASS: interiors, body collision, seating, transient UI and full-day clock");
+        ResetWorld(); tutorialStage=8; tutorialPage=-1;
+        for(const auto &tree:game::WorldTrees())
+            Check(game::TreeBlocks(tree.position,10),"Rendered tree has no trunk collision");
+        Visit(3,-70,355);
+        keys['d']=true; TickWorld(1); keys['d']=false;
+        Check(g_PlayerX<0 && !game::TreeBlocks({g_PlayerX,g_PlayerY},10),
+              "Player tunneled through an orchard trunk");
+        Check(!BodyBlocked(game::WorldPoint(3,{45,355})),"Tree leaves incorrectly block movement");
+        const float treeStopY=g_PlayerY;
+        keys['w']=true; TickWorld(.1f); keys['w']=false;
+        Check(g_PlayerY>treeStopY,"Player cannot step around a tree");
+        Visit(0,-205,80);
+        auto &person0=*g_Scene.Find(residents[0].name);
+        auto &person1=*g_Scene.Find(residents[1].name);
+        person0.Position()={-160,80};person1.Position()={160,80};
+        keys['d']=true; TickWorld(1); keys['d']=false;
+        Check(g_PlayerX<-160 && std::hypot(g_PlayerX+160,g_PlayerY-80)>=28,
+              "Player tunneled through a resident");
+        Check(game::ApproachesPerson({-40,0},{40,0},{0,0}),
+              "Swept person collision missed a complete crossing");
+        Check(!game::ApproachesPerson({1,0},{5,0},{0,0}),
+              "An old overlapping save cannot step out of a person");
+        // A live NPC must navigate around either a player or a stationary neighbour.
+        for(int blocker=0;blocker<2;++blocker) {
+            clockTime=21;
+            person0.Position()={-160,0}; person1.Position()={160,80};
+            g_PlayerX=0;g_PlayerY=-400;
+            if(blocker==0) {g_PlayerX=-120;g_PlayerY=0;}
+            else person1.Position()={-120,0};
+            auto &routine=residentRoutines[0];routine=ResidentRoutine{};
+            routine.phase=5;routine.day=g_Life.calendarDay;routine.destination={-80,0};
+            routine.route={{-80,0}};
+            bool detoured=false,reached=false;
+            for(int frame=0;frame<120 && !reached;++frame) {
+                TickResident(0,person0,.1f);
+                const auto p=person0.Position();
+                Check(std::hypot(p.x+120,p.y)>=28,"NPC walked through a person");
+                detoured|=std::fabs(p.y)>20;
+                reached=std::hypot(p.x+80,p.y)<2;
+            }
+            Check(reached && detoured,"NPC did not reroute around a person");
+        }
+        clockTime=21;person0.Position()={-320,-360};
+        g_PlayerX=-320;g_PlayerY=-320;residentRoutines[0]=ResidentRoutine{};
+        TickResident(0,person0,.1f);
+        Check(!residentRoutines[0].atHome,"NPC entered an occupied porch");
+        g_PlayerX=0;g_PlayerY=0;
+        for(int frame=0;frame<200 && !residentRoutines[0].atHome;++frame) TickResident(0,person0,.1f);
+        Check(residentRoutines[0].atHome,"NPC did not retry after a blocked porch cleared");
+        auto &orchardPerson=*g_Scene.Find(residents[5].name);
+        orchardPerson.Position()={-60,355};
+        auto &orchardRoutine=residentRoutines[5];orchardRoutine=ResidentRoutine{};
+        orchardRoutine.phase=5;orchardRoutine.day=g_Life.calendarDay;
+        orchardRoutine.destination={60,355};
+        orchardRoutine.route=ResidentRoute(3,orchardPerson.Position(),orchardRoutine.destination,5);
+        Check(!orchardRoutine.route.empty(),"Orchard route cannot bypass the trunk");
+        bool orchardReached=false;
+        for(int frame=0;frame<150 && !orchardReached;++frame) {
+            TickResident(5,orchardPerson,.1f);
+            Check(!game::TreeBlocks(orchardPerson.WorldPosition(),10),"NPC crossed a visible tree trunk");
+            orchardReached=std::hypot(orchardPerson.Position().x-60,orchardPerson.Position().y-355)<2;
+        }
+        Check(orchardReached,"NPC could not finish a route around a tree");
+        person0.Position()={-80,0};person1.Position()={80,0};
+        for(int i=0;i<2;++i) {
+            auto &r=residentRoutines[i];r=ResidentRoutine{};r.phase=5;r.day=g_Life.calendarDay;
+            r.destination={i==0?80.f:-80.f,0};r.route={r.destination};
+        }
+        bool passed[2]={false,false};
+        for(int frame=0;frame<250 && !(passed[0]&&passed[1]);++frame) {
+            if(!passed[0]) TickResident(0,person0,.1f);
+            if(!passed[1]) TickResident(1,person1,.1f);
+            const auto a=person0.Position(),b=person1.Position();
+            Check(std::hypot(a.x-b.x,a.y-b.y)>=28,"Opposing NPCs passed through each other");
+            passed[0]=std::hypot(a.x-80,a.y)<2;passed[1]=std::hypot(b.x+80,b.y)<2;
+        }
+        Check(passed[0]&&passed[1],"Opposing NPCs deadlocked instead of passing around each other");
+        std::puts("PASS: shared tree trunks, swept people collision and dynamic NPC detours");
+        ResetWorld(); tutorialStage=8; tutorialPage=-1;
+        for(int map : {0,1}) {
+            Visit(map,-277.5f,125); Press('e');
+            Check(interiorMap==map && doorFade>0,"Contextual E cannot enter a public building");
+            TickEnvironment(.4f);
+            Check(doorFade==0,"Door transition did not fade back in");
+            Visit(map,-277.5f,175); Press(' ');
+            Check(interiorMap==-1,"Space cannot exit the public building");
+        }
+        for(int i=0;i<static_cast<int>(sizeof(benches)/sizeof(benches[0]));++i) {
+            Visit(benches[i].map,benches[i].point.x,benches[i].point.y-32);
+            Press('e');Check(seatedBench==i,"A visible bench cannot be used with E");
+            TickEnvironment(.4f);Press(' ');TickEnvironment(.4f);
+            Check(seatedBench==-1 && seatBlend==0,"Bench cannot stand up with Space");
+        }
+        for(int i=0;i<4;++i) {
+            Visit(inspectSpots[i].map,inspectSpots[i].point.x+35,inspectSpots[i].point.y);
+            Check(NearbyInspectSpot()==i && TryEnvironmentInteract(),"Living-world inspection is inaccessible");
+        }
+        tutorialStage=0;tutorialPage=0;journal=false;
+        Press('\t');Check(journal,"Tutorial cannot open objective panel");
+        Press('\t');Check(!journal,"Tutorial objective panel cannot close");
+        std::puts("PASS: contextual buildings, all eight benches, world inspections and tutorial objectives");
+        ResetWorld();tutorialStage=1;tutorialPage=-1;
+        const double introductionStart=g_Life.daySeconds;
+        TickWorld(.5f);
+        Check(g_Life.daySeconds>introductionStart && !ClockPauseReason(),
+              "Introduction exploration still freezes the game clock");
+        tutorialPage=0;
+        const double dialogueStart=g_Life.daySeconds;
+        TickWorld(.5f);
+        Check(g_Life.daySeconds==dialogueStart && ClockPauseReason(),"Dialogue clock pause is inconsistent");
+        tutorialPage=-1;g_LifeFrameSeconds=1;
+        TickWorld(0);g_LifeFrameSeconds=-1;
+        Check(g_Life.daySeconds==dialogueStart,"Render-only update double-counted active time");
+        journal=true;TickWorld(.5f);
+        Check(g_Life.daySeconds==dialogueStart,"Journal did not pause the clock");
+        journal=false;g_LifeFrameSeconds=LifeElapsedForFrame(3.5);
+        TickWorld(.05f);g_LifeFrameSeconds=-1;
+        Check(std::fabs(g_Life.daySeconds-dialogueStart-2)<.001,"Slow active frames still freeze time");
+        Check(LifeElapsedForFrame(10000)==2 && LifeElapsedForFrame(-1)==0,
+              "Suspend/invalid elapsed time is not bounded");
+        tutorialStage=8;interiorMap=0;TickWorld(.1f);
+        Check(!ClockPauseReason(),"Interior exploration unexpectedly pauses time");
+        interiorMap=-1;seatedBench=0;
+        const double seatedStart=g_Life.daySeconds;TickWorld(.1f);
+        Check(g_Life.daySeconds>seatedStart,"Bench seating unexpectedly pauses time");
+        ResetEnvironment();
+        std::puts("PASS: introduction/interior/seated clock, modal pauses and slow-frame time");
+        ResetWorld();tutorialStage=1;tutorialPage=-1;
+        game::Vector2 firstPositions[7];
+        for(int i=0;i<7;++i) firstPositions[i]=g_Scene.Find(residents[i].name)->Position();
+        for(int frame=0;frame<10;++frame) g_Scene.Update(.1f);
+        for(int i=0;i<7;++i) {
+            const auto p=g_Scene.Find(residents[i].name)->Position();
+            Check(std::hypot(p.x-firstPositions[i].x,p.y-firstPositions[i].y)>3,
+                  "NPC remains fixed before introduction completion");
+        }
+        tutorialPage=0;
+        const auto pausePosition=g_Scene.Find(residents[0].name)->Position();
+        g_Scene.Update(.5f);
+        Check(g_Scene.Find(residents[0].name)->Position().x==pausePosition.x,
+              "Introduction dialogue no longer pauses NPCs");
+        tutorialPage=-1;Visit(0,95,-122);Press('e');
+        Check(seatedBench==0,"Introduction E cannot sit on the town bench");
+        TickEnvironment(.4f);Press(' ');TickEnvironment(.4f);
+        Check(seatedBench==-1,"Introduction Space cannot leave the bench");
+        Visit(0,-277.5f,125);Press('e');
+        Check(interiorMap==0,"Introduction E cannot enter the hall");
+        Visit(0,-277.5f,175);Press('e');
+        Check(interiorMap==-1,"Introduction E cannot exit the hall");
+        tutorialStage=8;progress[2].stage=1;
+        Visit(1,-277.5f,125);Press('e');
+        Check(interiorMap==1,"A nearby quest crate steals explicit E building entry");
+        std::puts("PASS: first-session NPC movement, visible facilities and introduction seating/entry");
+        ResetWorld();tutorialStage=8;tutorialPage=-1;
+        homeEconomy.furniture=31;
+        for(const auto &f:roomFurniture) {
+            interiorMap=f.room;district=f.room;
+            const auto o=RoomOrigin(f.room);
+            Check(BodyBlocked({o.x+f.center.x,o.y+f.center.y}),"Detailed interior furniture has no collision");
+            const game::Vector2 approach{o.x+f.center.x,o.y+f.center.y-f.half.y-14};
+            Check(!BodyBlocked(approach),"Interior furniture inspection point is blocked");
+            g_PlayerX=approach.x;g_PlayerY=approach.y;
+            Check(TryEnvironmentInteract(true) && (std::string(notice)==f.text || std::string(f.mesh)=="room_bed"),
+                  "Interior furniture cannot be inspected from the walking aisle");
+        }
+        interiorMap=-1;
+        Press(27);if(confirmExit) Press('2');
+        SpecialKeyInput(GLFW_KEY_F1,0,0);
+        Check(helpOpen,"Consolidated F1 help cannot open");
+        const double helpTime=g_Life.daySeconds;TickWorld(.5f);
+        Check(g_Life.daySeconds==helpTime,"F1 help does not pause the game");
+        SpecialKeyInput(GLFW_KEY_F1,0,0);Check(!helpOpen,"F1 help cannot close");
+        std::puts("PASS: detailed furniture collision/inspection and consolidated help");
+        ResetWorld();tutorialStage=8;tutorialPage=-1;
+        auto &focusNpc=*g_Scene.Find(residents[1].name);
+        const auto npcOriginal=focusNpc.Position();
+        Visit(0,95,-122);focusNpc.Position()={110,-120};
+        auto selected=FocusedInteraction();
+        Check(selected.kind==InteractionKind::Npc && selected.index==1,
+              "Nearest NPC does not win over a more distant bench");
+        Press('e');Check(socialNpc==1,"E action differs from highlighted NPC");Press(27);
+        Press(' ');Check(socialNpc==1,"Space action differs from E target");Press(27);
+        focusNpc.Position()=npcOriginal;
+        Check(FocusedInteraction().kind==InteractionKind::Bench,"Bench did not become the active target after NPC left");
+        Press(' ');Check(seatedBench==0,"Highlighted bench did not execute seating");
+        TickEnvironment(.4f);
+        Check(FocusedInteraction().kind==InteractionKind::Stand,"Seated target is not stand-up");
+        Press('e');TickEnvironment(.4f);
+        Visit(0,-277.5f,125);
+        Check(FocusedInteraction().kind==InteractionKind::Door,"Door selection is inconsistent");
+        Press(' ');Check(interiorMap==0,"Space cannot execute selected door");
+        const auto safeFocus=PersistentPlayerPosition();
+        Check(SaveWorld() && LoadWorld() && interiorMap==-1 && g_PlayerX==safeFocus.x && g_PlayerY==safeFocus.y,
+              "Target selection broke saved interior recovery");
+        Check(FocusedInteraction().kind==InteractionKind::Door,"Load left a stale interaction target");
+        helpOpen=true;Check(FocusedInteraction().kind==InteractionKind::None,"Paused modal still exposes a target");helpOpen=false;
+        std::puts("PASS: nearest target, identical E/Space actions, modal clearing and reload selection");
+        ResetWorld();tutorialStage=8;tutorialPage=-1;coins=120;
+        interiorMap=2;
+        Check(!BodyBlocked(RoomPoint(2,{-295,256.5f})),"An unpurchased table still blocks the empty home");
+        interiorMap=-1;
+        Visit(0,160,125);
+        Check(FocusedInteraction().kind==InteractionKind::Shop,"Seed stand is not selectable");
+        Press('e');Check(shopOpen==1,"Seed stand did not open its purchase menu");
+        const double shoppingTime=g_Life.daySeconds;TickWorld(.5f);
+        Check(g_Life.daySeconds==shoppingTime,"Shopping unexpectedly advances the life clock");
+        Press(27);Check(shopOpen==-1,"Escape cannot close a shop");
+        Check(SaveWorld() && CopyFileW(SavePath().c_str(),SavePath(L"shop-demo-save.txt").c_str(),FALSE),"Cannot create isolated shop playtest save");
+        shopOpen=0;
+        Check(BuyShopItem(0) && coins==96 && homeEconomy.Owns(1),"Furniture purchase did not debit wallet and furnish house");
+        Check(!BuyShopItem(0) && coins==96,"Duplicate furniture purchase charged twice");
+        Check(BuyShopItem(1) && BuyShopItem(2) && BuyShopItem(3) && BuyShopItem(4),"House furniture catalog cannot be purchased");
+        Check(homeEconomy.furniture==31 && coins==19,"Furniture prices/ownership are inconsistent");
+        Check(homeEconomy.FurnitureCount()==5,"Result screen furniture count is wrong");
+        shopOpen=1;
+        Check(BuyShopItem(1) && homeEconomy.squashSeeds==2 && coins==9,"Seed purchase failed");
+        Check(!BuyShopItem(1) && coins==9 && homeEconomy.squashSeeds==2,"Insufficient funds changed purchase state");
+        Check(SaveWorld(),"Economy save failed");
+        homeEconomy=game::HomeEconomy{};coins=0;
+        Check(LoadWorld() && coins==9 && homeEconomy.furniture==31 && homeEconomy.squashSeeds==2,"Purchased house/seed state did not reload");
+        Check((homeEconomy.guideSteps&12)==12,"Purchase milestones did not survive save/reload");
+        Visit(0,277.5f,125);Press('e');
+        Check(interiorMap==2 && !BodyBlocked(RoomPoint(2,{-277.5f,180})),"Player home cannot be entered");
+        Check(BodyBlocked(RoomPoint(2,{-295,256.5f})),"Purchased home table has no collision");
+        const auto bedside=RoomPoint(2,{-150,251});
+        g_PlayerX=bedside.x;g_PlayerY=bedside.y;
+        Check(FocusedInteraction().label=="침대에서 쉬기","Bedside does not offer the shared rest interaction");
+        g_Life.lastRestDay=-1;health=60;
+        Press(' ');
+        Check(g_Life.lastRestDay==g_Life.day && health==100,"Space at the bedside cannot rest and restore health");
+        Check((LifeGuideMask()&24)==24,"House entry/furnishing did not complete guide milestones");
+        Visit(0,277.5f,175);Press('e');Check(interiorMap==-1,"Player home cannot be exited");
+        Visit(0,-95,-90);g_Life.plantedDay=-1;
+        Check(LifeFarmAction() && homeEconomy.squashSeeds==1 && homeEconomy.plantedCrop==1,"Planting did not consume purchased seed");
+        Check((LifeGuideMask()&32)!=0,"Planting did not complete the first-play guide");
+        g_Life.Advance(120);Check(LifeFarmAction(),"Purchased crop cannot be watered");
+        g_Life.Advance(240);const int cropBalance=coins;
+        Check(LifeFarmAction() && coins==cropBalance+12 && homeEconomy.plantedCrop==-1,"Purchased squash did not yield its sale value");
+        homeEconomy.radishSeeds=homeEconomy.squashSeeds=0;
+        Check(!LifeFarmAction() && g_Life.plantedDay==-1,"Empty seed stock still planted for free");
+        shopOpen=1;coins=50;homeEconomy.squashSeeds=99;
+        Check(!BuyShopItem(1) && coins==50,"Seed stock limit was not enforced");
+        homeEconomy.squashSeeds=0;
+        const auto economyDirectory=g_SaveDirectory;g_SaveDirectory+=L"/not-a-directory/missing";
+        Check(!BuyShopItem(1) && coins==50 && homeEconomy.squashSeeds==0,"Failed save did not roll back purchase");
+        g_SaveDirectory=economyDirectory;
+        std::ifstream economyFile(SavePath().c_str());
+        const std::string economySave((std::istreambuf_iterator<char>(economyFile)),{});economyFile.close();
+        const auto economyOffset=economySave.find("ECONOMY1");
+        Check(economyOffset!=std::string::npos,"Economy save section missing");
+        std::ofstream legacyEconomy(SavePath().c_str());legacyEconomy<<economySave.substr(0,economyOffset);legacyEconomy.close();
+        Check(LoadWorld() && homeEconomy.furniture==0 && homeEconomy.radishSeeds==3,"Legacy save did not receive starter seed migration");
+        const int stableWallet=coins;
+        std::ofstream invalidEconomy(SavePath().c_str());invalidEconomy<<economySave.substr(0,economyOffset)<<"ECONOMY1 -1 0 0 -1 0\n";invalidEconomy.close();
+        Check(!LoadWorld() && coins==stableWallet,"Invalid economy section mutated live state");
+        game::HomeEconomy legacyGuide;
+        std::istringstream oldEconomy("3 0 0 -1 0");
+        Check(legacyGuide.Read(oldEconomy) && legacyGuide.guideSteps==0,"Old economy saves require a guide trailer");
+        std::istringstream invalidGuide("3 0 0 -1 0 WELCOME1 64");
+        Check(!legacyGuide.Read(invalidGuide) && legacyGuide.guideSteps==0,"Invalid guide progress mutated economy");
+        shopOpen=-1;
+        std::puts("PASS: shops, wallet debit, duplicate/stock guards, furnishing, planting, harvest, migration and rollback");
+        const auto music=game::GameAudio::ComposeMusic();
+        Check(music.size()==22050*24 && music.front()==0 && std::abs(music.back())<8,
+              "Original BGM duration/loop boundary is invalid");
+        Check(*std::max_element(music.begin(),music.end())>1000 &&
+              *std::max_element(music.begin(),music.end())<32000,"BGM is silent or clipped");
+        for(int cue=0;cue<5;++cue) {
+            const auto effect=game::GameAudio::ComposeEffect(static_cast<game::SoundCue>(cue));
+            Check(effect.size()==22050 && effect.front()==0 && effect.back()==0 &&
+                  *std::max_element(effect.begin(),effect.end())>1000,"Action effect is silent or has no fade");
+        }
+        const auto soundTime=g_Life.daySeconds;
+        Press('m');Check(g_Audio.IsMuted(),"M cannot mute audio");
+        Press('m');Check(!g_Audio.IsMuted() && g_Life.daySeconds==soundTime,"M cannot restore sound without advancing game time");
+        std::puts("PASS: first-play progress persistence, result replay and original BGM/effect synthesis");
+        {
+        ResetWorld();tutorialStage=8;tutorialPage=-1;
+        coins=37;homeEconomy.furniture=1;g_PlayerX=65;g_PlayerY=20;
+        Check(SaveWorld(),"Cannot checkpoint normal progress for presentation test");
+        const auto normalDirectory=g_SaveDirectory;
+        SpecialKeyInput(GLFW_KEY_F2,0,0);
+        const double menuClock=g_Life.daySeconds;TickWorld(.5f);
+        Check(demoMenuOpen && g_Life.daySeconds==menuClock && !demoActive,
+              "Presentation menu advances time or starts a demo before selection");
+        Press('2');
+        Check(demoActive && !demoMenuOpen && shopOpen==1 && g_SaveDirectory!=normalDirectory,
+              "F2 seed-shop preset did not isolate presentation progress");
+        const auto readNormal=[&]() {
+            std::ifstream file((normalDirectory+L"/one_month_world.txt").c_str());
+            return std::string((std::istreambuf_iterator<char>(file)),{});
+        };
+        const auto normalCheckpoint=readNormal();
+        Press('1');Check(coins==174 && homeEconomy.radishSeeds==9,"Presentation seed purchase is not playable");
+        Check(StartPresentation(3),"Cannot jump from shop to harvest presentation");
+        Press(' ');Check(g_Life.harvests==1 && coins==192,"Presentation crop cannot be harvested with Space");
+        Check(SaveWorld() && LoadWorld(),"Presentation harvest cannot save/reload");
+        Check(StartPresentation(4) && shopOpen==0,"Furniture shop preset failed");
+        Press('3');Check(coins==170 && homeEconomy.Owns(4),"Presentation furniture cannot be purchased");
+        Check(StartPresentation(5) && interiorMap==2 && homeEconomy.furniture==31,"Furnished house preset failed");
+        const auto demoBed=RoomPoint(2,{-150,251});g_PlayerX=demoBed.x;g_PlayerY=demoBed.y;health=55;
+        Press(' ');Check(health==100 && g_Life.lastRestDay==g_Life.day,"Presentation bed rest failed");
+        Check(StartPresentation(6) && clockTime==22,"Night presentation does not use the game clock");
+        Press(' ');Check(seatedBench==0,"Night presentation cannot use the bench");
+        Check(StartPresentation(7) && g_Life.callPending && homeEconomy.FurnitureCount()==5,
+              "Monthly result presentation failed");
+        Check(SaveWorld() && LoadWorld() && g_Life.callPending && g_Life.stableDays==12,
+              "Monthly result presentation does not pass production save validation");
+        Check(StartPresentation(1) && !ClockPauseReason() && tutorialStage==8,"Exploration preset did not skip the introduction");
+        SpecialKeyInput(GLFW_KEY_F2,0,0);Press('8');
+        Check(g_Life.day==2 && !demoMenuOpen,"Presentation next-day shortcut failed");
+        Check(readNormal()==normalCheckpoint,"Presentation autosave or reset overwrote normal progress");
+        const auto validOriginal=demoOriginalDirectory;
+        demoOriginalDirectory+=L"/missing";
+        const auto demoDirectory=g_SaveDirectory;
+        Check(!RestoreNormalPlay() && demoActive && demoMenuOpen && g_SaveDirectory==demoDirectory,
+              "Failed presentation restore lost the isolated session");
+        demoOriginalDirectory=validOriginal;
+        Press('9');
+        Check(!demoActive && !demoMenuOpen && g_SaveDirectory==normalDirectory && coins==37 &&
+              homeEconomy.furniture==1 && g_PlayerX==65 && g_PlayerY==20,
+              "Exiting presentation did not restore normal progress");
+        Check(readNormal()==normalCheckpoint,"Restoring presentation rewrote normal progress");
+        g_SaveDirectory+=L"/missing-parent/missing-child";
+        Check(!StartPresentation(1) && !demoActive && coins==37,"Failed presentation setup mutated normal play");
+        g_SaveDirectory=normalDirectory;
+        std::puts("PASS: F2 presets, interactive demo actions, next day, isolated autosaves and safe normal restoration");
+        }
+        const auto mapCenter=game::ProjectMinimap({120,-300},{120,-300});
+        Check(mapCenter.offset.x==0 && mapCenter.offset.y==0 && !mapCenter.edge,"Minimap does not keep player centred");
+        const auto mapNorth=game::ProjectMinimap({0,0},{0,200});
+        Check(mapNorth.offset.y<0 && mapNorth.offset.x==0,"Minimap north is inverted");
+        const auto mapFar=game::ProjectMinimap({-2000,-1700},{2000,1700});
+        Check(mapFar.edge && std::fabs(mapFar.offset.x)<=68.001f && std::fabs(mapFar.offset.y)<=46.001f && mapFar.offset.x>0 && mapFar.offset.y<0,
+              "Distant mission/house icon escapes the minimap");
+        const auto movingHome=game::ProjectMinimap({100,125},{277.5f,125});
+        Check(movingHome.offset.x>0 && movingHome.offset.y==0,"Home icon does not track player-relative world position");
         game::CameraZoom zoom;
         Check(zoom.current == 1.5f && zoom.target == 1.5f, "Default camera does not magnify 1.5x");
         zoom.Scroll(1);

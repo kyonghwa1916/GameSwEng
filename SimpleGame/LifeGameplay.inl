@@ -1,42 +1,39 @@
+bool TryEnvironmentInteract(bool preferFacilities=false);
 const game::Vector2 kLifeFarm{-95, -90};
 const game::Vector2 kLifeHome{95, -90};
 
-void FlushLifeMemories()
+void PublishLifeEvents()
 {
-    for (const auto &memory : g_Life.memories)
+    for (const auto &event : g_Life.TakeEvents())
     {
-        if (memory.id <= lastPublishedLifeMemory)
-        {
-            continue;
-        }
         game::WorldEventType type = game::WorldEventType::Relationship;
-        if (memory.kind == "day")
+        if (event.kind == "day")
         {
             type = game::WorldEventType::LifeDay;
         }
-        else if (memory.kind == "natural_death" || memory.kind == "character_death")
+        else if (event.kind == "natural_death" || event.kind == "character_death")
         {
             type = game::WorldEventType::NaturalDeath;
         }
-        else if (memory.kind == "succession")
+        else if (event.kind == "succession")
         {
             type = game::WorldEventType::Succession;
         }
-        else if (memory.kind == "stay_result")
+        else if (event.kind == "stay_result")
         {
             type = game::WorldEventType::StayResult;
         }
-        else if (memory.kind == "arrival")
+        else if (event.kind == "arrival")
         {
             type = game::WorldEventType::CharacterTransition;
         }
-        std::string target = memory.resident >= 0 ? g_Life.PersonId(memory.resident) : "";
-        if (memory.kind == "natural_death")
+        std::string target = event.resident >= 0 ? g_Life.PersonId(event.resident) : "";
+        if (event.kind == "natural_death")
         {
             for (auto person = g_Life.memorials.rbegin(); person != g_Life.memorials.rend();
                  ++person)
             {
-                if (person->resident == memory.resident)
+                if (person->resident == event.resident)
                 {
                     target = "resident-" + std::to_string(person->resident) + "-person-" +
                              std::to_string(person->generation);
@@ -45,11 +42,10 @@ void FlushLifeMemories()
             }
         }
         g_WorldMonitor.Record(type,
-                              memory.resident >= 0 ? residents[memory.resident].map : district,
-                              memory.text,
-                              "character-" + std::to_string(memory.character),
+                              event.resident >= 0 ? residents[event.resident].map : district,
+                              event.text,
+                              "character-" + std::to_string(event.character),
                               target);
-        lastPublishedLifeMemory = memory.id;
     }
 }
 
@@ -57,7 +53,7 @@ void ShowLifeMessage(const std::string &message, bool changed)
 {
     if (changed)
     {
-        FlushLifeMemories();
+        PublishLifeEvents();
         SaveWorld();
     }
     std::size_t count = (std::min)(message.size(), sizeof(notice) - 1);
@@ -79,12 +75,29 @@ bool LifeFarmAction()
         sprintf_s(notice, "마을마당의 작은 텃밭 곁에서 [스페이스] 또는 [E]를 누르세요.");
         return false;
     }
+    const bool planting=g_Life.plantedDay<0;
+    if(planting && homeEconomy.Seeds(homeEconomy.selectedCrop)==0) {
+        homeEconomy.selectedCrop=1-homeEconomy.selectedCrop;
+        if(homeEconomy.Seeds(homeEconomy.selectedCrop)==0) {
+            ShowLifeMessage("씨앗이 없습니다. 종묘점에서 씨앗을 구매하세요.",false);return false;
+        }
+    }
+    const int crop=planting?homeEconomy.selectedCrop:(homeEconomy.plantedCrop<0?0:homeEconomy.plantedCrop);
     const int before = g_Life.harvests;
     const bool changed = g_Life.TendFarm(message);
-    if (g_Life.harvests > before)
-    {
-        coins += 5;
+    if(changed && planting) {
+        homeEconomy.guideSteps|=32;
+        --homeEconomy.Seeds(crop);homeEconomy.plantedCrop=crop;
+        message=std::string(crop==1?"호박":"무")+" 씨앗 1개를 내 밭에 심었습니다. 3일이 지나고 두 번 이상 물을 주면 수확합니다.";
     }
+    if (g_Life.harvests > before) {
+        g_Audio.Play(game::SoundCue::Harvest);
+        const int income=crop==1?12:5;
+        if(coins<=2147483647-income) coins+=income;
+        homeEconomy.plantedCrop=-1;
+        message += " 판매 수입 +"+std::to_string(income)+" 화폐.";
+    }
+    else if(changed) g_Audio.Play(game::SoundCue::Greeting);
     ShowLifeMessage(message, changed);
     return changed;
 }
@@ -94,42 +107,21 @@ bool LifeRestAction()
     std::string message;
     if (district != 0 || !Near(kLifeHome.x, kLifeHome.y, 45))
     {
-        sprintf_s(notice, "마을마당 오른쪽의 체험집 벤치에서 [스페이스] 또는 [H]로 쉬세요.");
+        sprintf_s(notice, "마을마당 오른쪽의 마을마당 벤치에서 [스페이스] 또는 [H]로 쉬세요.");
         return false;
     }
     const bool changed = g_Life.Rest(message);
     if (changed)
     {
         health = 100;
+        g_Audio.Play(game::SoundCue::Rest);
     }
     ShowLifeMessage(message, changed);
     return changed;
 }
 
-bool TryLifeInteract()
-{
-    if (district == 0 && Near(kLifeFarm.x, kLifeFarm.y, 45))
-    {
-        LifeFarmAction();
-        return true;
-    }
-    if (district == 0 && Near(kLifeHome.x, kLifeHome.y, 45))
-    {
-        LifeRestAction();
-        return true;
-    }
-    for (int i = 0; i < 7; ++i)
-    {
-        if (residents[i].map == district &&
-            NearActor(residents[i].name, {residents[i].x, residents[i].y}))
-        {
-            socialNpc = i;
-            std::fill(std::begin(keys), std::end(keys), false);
-            return true;
-        }
-    }
-    return TryResidentHome();
-}
+bool ExecuteFocusedInteraction();
+bool TryLifeInteract() { return ExecuteFocusedInteraction(); }
 
 void StartNextStay()
 {
@@ -140,6 +132,9 @@ void StartNextStay()
         return;
     }
     ClearQuestModal();
+    ResetEnvironment();
+    homeEconomy.plantedCrop=-1;
+    homeEconomy.guideSteps=homeEconomy.furniture?8:0;
     for (auto &entry : progress)
     {
         entry = Progress{};
@@ -150,7 +145,7 @@ void StartNextStay()
     g_PlayerX = g_PlayerY = 0;
     tutorialStage = 8;
     tutorialPage = -1;
-    pendingChoice = memoryView = socialNpc = -1;
+    pendingChoice = socialNpc = -1;
     journal = nextCharacterPrompt = false;
     lifeJournalOpen = true;
     lifeJournalTab = 1;
@@ -167,6 +162,15 @@ void StartNextStay()
 
 bool HandleLifeInput(unsigned char key)
 {
+    if(shopOpen>=0) {
+        if(key==27 || key==' ') shopOpen=-1;
+        else if(key=='\t') {
+            homeEconomy.selectedCrop=1-homeEconomy.selectedCrop;
+            if(!SaveWorld()) homeEconomy.selectedCrop=1-homeEconomy.selectedCrop;
+        }
+        else if(key>='1' && key<='5') BuyShopItem(key-'1');
+        return true;
+    }
     if (nextCharacterPrompt)
     {
         if (key == '1')
@@ -225,7 +229,11 @@ bool HandleLifeInput(unsigned char key)
             std::string message;
             const bool changed =
                 g_Life.Socialize(socialNpc, static_cast<game::SocialAction>(key - '1'), message);
+            if(changed) {homeEconomy.guideSteps|=2;g_Audio.Play(game::SoundCue::Greeting);}
             ShowLifeMessage(message, changed);
+        }
+        else if(key=='5' && (socialNpc==1 || socialNpc==2)) {
+            shopOpen=socialNpc==1?1:0;socialNpc=-1;
         }
         else if (key == '4')
         {
@@ -234,7 +242,7 @@ bool HandleLifeInput(unsigned char key)
         }
         return true;
     }
-    if (tutorialStage >= 8 && !QuestModal() && !journal && memoryView < 0 && pendingChoice < 0)
+    if (tutorialStage >= 8 && !QuestModal() && !journal && pendingChoice < 0)
     {
         if (key == 'b')
         {
@@ -280,12 +288,12 @@ bool HandleLifeInput(unsigned char key)
         }
         if (key == 'e')
         {
-            LifeFarmAction();
+            if(!TryLifeInteract()) QuestInteract();
             return true;
         }
         if (key == 'h')
         {
-            LifeRestAction();
+            if (!TryEnvironmentInteract(true)) LifeRestAction();
             return true;
         }
     }
@@ -295,10 +303,10 @@ bool HandleLifeInput(unsigned char key)
 void TickLife(double dt)
 {
     const bool changed = g_Life.Advance(dt * lifeTimeScale);
-    clockTime = 8 + static_cast<float>(g_Life.daySeconds / game::SecondsPerLifeDay) * 16;
+    clockTime = std::fmod(8 + static_cast<float>(g_Life.daySeconds / game::SecondsPerLifeDay) * 24, 24.f);
     if (changed)
     {
-        FlushLifeMemories();
+        PublishLifeEvents();
         SaveWorld();
         if (g_Life.callPending)
         {

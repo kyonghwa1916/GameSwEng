@@ -25,7 +25,7 @@ struct MeshCacheStats
 struct FrameContext
 {
     int district = 0, tutorial = 0, width = 0, height = 0;
-    bool rain = false, postFx = false, memory = false;
+    bool rain = false, postFx = false;
     double worldMs = 0, postMs = 0, overlayMs = 0, swapMs = 0;
 };
 } // namespace game

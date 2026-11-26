@@ -50,7 +50,7 @@ void FrameProfiler::Initialize(const std::wstring &baseDirectory)
            "rectangles,mesh_instances,upload_bytes,max_batch,flush_end,flush_text,flush_capacity,"
            "glyph_list_calls,cache_hits_total,cache_loads_total,cache_builds_total,"
            "cache_invalid_total,cache_writes_total,cache_failures_total,cache_resident_bytes,"
-           "district,tutorial,rain,post_fx,memory,width,height\n";
+           "district,tutorial,rain,post_fx,width,height\n";
     summaries_ << "elapsed_s,frames,window_s,fps,draws_per_frame_avg,draws_min,draws_max\n";
     std::printf("[성능] 분석 로그 위치: %s\n", Utf8Path(directory).c_str());
     if (!frames_ || !events_ || !summaries_)
@@ -122,7 +122,7 @@ void FrameProfiler::EndFrame(const BatchStats &batch,
                 << cache.builds << ',' << cache.invalid << ',' << cache.writes << ','
                 << cache.failures << ',' << cache.residentBytes << ',' << context.district << ','
                 << context.tutorial << ',' << context.rain << ',' << context.postFx << ','
-                << context.memory << ',' << context.width << ',' << context.height << '\n';
+                << context.width << ',' << context.height << '\n';
 
         // Never delete older sessions automatically. Cap detailed output for this session.
         if (!frames_)

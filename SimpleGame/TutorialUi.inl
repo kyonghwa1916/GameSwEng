@@ -1,6 +1,6 @@
 void DrawTutorial()
 {
-    if (tutorialStage >= 8)
+    if (tutorialStage >= 8 || journal)
     {
         return;
     }
@@ -28,7 +28,7 @@ void DrawTutorial()
         Panel(640, 526, 500, 44);
         UiText(408,
                533,
-               close ? "[스페이스] 이야기 이어가기" : "금빛 표식을 따라 목표에 다가가세요",
+               close ? "[스페이스] 이야기 이어가기" : "우측 목표와 상단 방향 안내를 확인하세요",
                close ? gold : guideColor,
                464);
         return;
@@ -51,7 +51,6 @@ void DrawTutorial()
     UiText(82,
            305,
            line.tone == StoryTone::Guide       ? "다음 여정"
-           : line.tone == StoryTone::Memory    ? "기억 조각"
            : line.tone == StoryTone::Narration ? "마을의 하루"
                                                : "대화",
            muted);

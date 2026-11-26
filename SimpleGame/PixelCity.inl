@@ -3,6 +3,7 @@ const Color ink = {.23f, .29f, .24f}, gold = {.57f, .33f, .13f}, paper = {.27f, 
 const Color textLight = {.25f, .30f, .26f}, muted = {.43f, .48f, .42f};
 const Color dialogueColor = {.29f, .32f, .25f}, guideColor = {.22f, .43f, .37f},
             narrationColor = {.43f, .45f, .36f};
+const Color worldName={1.f,.98f,.92f},worldBuilding={.68f,.91f,1.f},worldObjective={1.f,.85f,.36f};
 
 void PixelSprite(float x, float y, const char *art, int width, int height, float size, Color coat)
 {
@@ -248,13 +249,25 @@ void DrawVitals()
 void DrawDistrictHud()
 {
     char line[256];
-    Panel(640, 37, 350, 50);
+    Panel(640, 37, 400, 68);
     sprintf_s(line,
-              "%s · %d일차 · %02d시",
-              districtNames[district],
+              "%s · %d일차 · %02d:%02d",
+              interiorMap>=0?(interiorMap==2?"내 집":interiorMap==0?"마을회관 내부":"공동부엌 내부"):districtNames[district],
               g_Life.day,
-              static_cast<int>(clockTime));
-    UiText(482, 43, line, paper, 320);
+              static_cast<int>(clockTime),static_cast<int>(clockTime*60)%60);
+    UiText(454, 30, line, paper, 372);
+    const char *paused=ClockPauseReason();
+    if(paused) sprintf_s(line,"시간 정지 · %s",paused);
+    else sprintf_s(line,"시간 진행 중 · %d배속 · 하루 120초",lifeTimeScale);
+    UiText(454,55,line,paused?muted:guideColor,372);
+    const bool moon=clockTime<6 || clockTime>=18;
+    const float a=(clockTime-(moon?(clockTime<6?-6.f:18.f):6.f))*3.14159265f/12;
+    const float cx=640-92*std::cos(a),cy=138-48*std::sin(a);
+    for(int y=-7;y<=7;++y) {
+        const float w=std::sqrt(49.f-y*y);
+        UiBox(cx,cy+y,w*2,1,moon?Color{.76f,.84f,1.f}:Color{1.f,.78f,.25f});
+    }
+    UiText(596, 154, moon?"달의 길":"해의 길",muted,130);
 }
 
 void DrawQuestTracker()
@@ -288,6 +301,7 @@ void DrawQuestTracker()
 
 void DrawNoticeHud()
 {
+    if (!notice[0]) return;
     Panel(640, 610, 740, 54);
     UiParagraph(286, 603, 708, notice, paper, 2, 22);
 }
@@ -301,31 +315,72 @@ void DrawInventoryHud()
     UiText(70, 679, line, gold);
     sprintf_s(line, "수확 %d회", g_Life.harvests);
     UiText(214, 670, line);
-    UiText(214, 692, "작은 생활의 기록", muted);
-}
+    sprintf_s(line,"씨앗 무 %d · 호박 %d",homeEconomy.radishSeeds,homeEconomy.squashSeeds);
+    UiText(70,698,line,muted,280);
 
-void DrawActionsHud()
-{
-    Panel(640, 674, 438, 62);
-    UiText(440, 663, "스페이스  이웃과 교류 · 조사", paper);
-    UiText(440, 689, "[B] 관계 일지  [E] 텃밭  [H] 휴식", guideColor);
 }
 
 void DrawControlsHud()
 {
-    UiText(938, 654, "[F1] 도움말   [F5] 저장", muted);
-    UiText(938, 679, "[F9] 불러오기   [ESC] 닫기", muted);
-    const bool recentSave =
-        std::chrono::steady_clock::now() - lastSavedAt < std::chrono::seconds(3);
-    UiText(938,
-           703,
-           recentSave ? "● 진행 상황 저장됨" : "목표를 따라 천천히 둘러보세요",
-           recentSave ? guideColor : muted);
+    UiText(1078,696,demoActive?"시연 중 · F2 메뉴":"F1 도움말 · F2 시연",muted,190);
+}
+
+void DrawMinimap()
+{
+    if(ClockPauseReason()) return;
+    const float cx=1170,cy=592,left=1092,right=1248,top=536,bottom=648;
+    Panel(cx,585,180,170);
+    UiText(1090,520,"주변 지도",muted,155);
+    UiBox(cx,cy,156,112,{.69f,.76f,.61f});
+    const game::Vector2 player{g_PlayerX,g_PlayerY};
+    auto mapRect=[&](float x,float y,float w,float h,Color color) {
+        const float l=(std::max)(left,x-w/2),r=(std::min)(right,x+w/2);
+        const float t=(std::max)(top,y-h/2),b=(std::min)(bottom,y+h/2);
+        if(r>l && b>t) UiBox((l+r)/2,(t+b)/2,r-l,b-t,color);
+    };
+    // Only lightweight neighbourhood footprints and connecting roads, never world rendering.
+    mapRect(cx-g_PlayerX*.04f,cy+g_PlayerY*.04f,168,3,{.88f,.84f,.68f});
+    mapRect(cx-g_PlayerX*.04f,cy+g_PlayerY*.04f,3,144,{.88f,.84f,.68f});
+    for(int map=0;map<5;++map) {
+        const auto o=game::RegionOrigin(map);
+        const float x=cx+(o.x-player.x)*.04f,y=cy-(o.y-player.y)*.04f;
+        for(float side:{-1.f,1.f})
+            mapRect(x+side*277.5f*.04f,y-230*.04f,405*.04f,150*.04f,{.50f,.59f,.47f});
+    }
+    auto dot=[&](float x,float y,Color color,float radius) {
+        for(int row=-static_cast<int>(radius);row<=static_cast<int>(radius);++row)
+            UiBox(x,y+row,2*std::sqrt((std::max)(0.f,radius*radius-row*row)),1,color);
+    };
+    auto house=[&](float x,float y) {
+        UiBox(x,y+1,11,8,{.24f,.34f,.29f});
+        UiBox(x,y+1,8,6,{.96f,.94f,.80f});
+        for(int row=0;row<5;++row) UiBox(x,y-7+row,3+row*2,1,{.35f,.48f,.62f});
+        UiBox(x,y+3,2,4,{.35f,.48f,.62f});
+    };
+    const auto home=game::ProjectMinimap(player,{277.5f,125});
+    house(cx+home.offset.x,cy+home.offset.y);
+    NavigationGoal goal;
+    if(CurrentNavigation(goal)) {
+        const auto mission=game::ProjectMinimap(player,goal.position);
+        dot(cx+mission.offset.x,cy+mission.offset.y,{.31f,.26f,.16f},5);
+        dot(cx+mission.offset.x,cy+mission.offset.y,{1.f,.69f,.22f},3.5f);
+    }
+    // Tiny character silhouette is always drawn last at the exact centre.
+    UiBox(cx,cy+2,8,9,{.97f,.96f,.87f});
+    UiBox(cx,cy+2,5,7,{.24f,.43f,.62f});
+    dot(cx,cy-4,{.25f,.26f,.23f},3);
+    UiBox(cx-2,cy+7,2,3,{.25f,.26f,.23f});
+    UiBox(cx+2,cy+7,2,3,{.25f,.26f,.23f});
+    UiText(1234,550,"N",muted,16);
+    dot(1101,659,{1.f,.69f,.22f},3);
+    UiText(1112,664,"목표",muted,48);
+    house(1183,658);
+    UiText(1196,664,"내 집",muted,54);
 }
 
 void DrawNavigationHud()
 {
-    if (LifeModal() || QuestModal() || journal || memoryView >= 0 || pendingChoice >= 0 ||
+    if (LifeModal() || QuestModal() || journal || pendingChoice >= 0 ||
         helpOpen || confirmReset || confirmExit)
     {
         return;
@@ -351,76 +406,92 @@ void DrawNavigationHud()
     UiText(480, 97, line, isClose ? gold : guideColor, 320);
 }
 
-void DrawObjectiveBeacon()
+void DrawFacilityLabels()
 {
-    NavigationGoal goal;
-    if (!CurrentNavigation(goal))
-    {
+    if(QuestModal() || LifeModal() || journal || helpOpen || confirmReset || confirmExit ||
+       (tutorialStage<8 && tutorialPage>=0)) return;
+    auto label=[&](game::Vector2 p,const char *text,Color color) {
+        const auto screen=g_StylizedRenderer.Project(p.x/100,p.y/100,.6f);
+        if(screen[0]>-.85f && screen[0]<.85f && screen[1]>-.8f && screen[1]<.8f)
+            // Facility captions sit below the nearby resident's name instead of over it.
+            DrawText(screen[0]-.13f,screen[1]-27.f/360,text,color,300,1,26,true);
+    };
+    const auto focused=FocusedInteraction();
+    if(interiorMap>=0) {
+        for(int i=0;i<static_cast<int>(sizeof(roomFurniture)/sizeof(roomFurniture[0]));++i) {
+            const auto &f=roomFurniture[i];
+            if(f.room!=interiorMap || !RoomFurnitureVisible(f) || std::string(f.mesh)!="room_bed") continue;
+            if(focused.kind==InteractionKind::Furniture && focused.index==i) continue;
+            label(RoomPoint(interiorMap,{f.center.x,f.center.y-f.half.y}),"침대 · [Space] 휴식",worldBuilding);
+        }
         return;
     }
-    const auto p = goal.position;
-    const float pulse = 2 * std::sin(static_cast<float>(glfwGetTime()) * 3);
-    const Color accent = gold;
-    for (int side = -1; side <= 1; side += 2)
-    {
-        DrawBox(p.x + side * 25, p.y + pulse, 2, 9, accent);
-        DrawBox(p.x + side * 19, p.y - 8 + pulse, 8, 2, accent);
-        DrawBox(p.x + side * 19, p.y + 8 + pulse, 8, 2, accent);
+    for(int map:{0,1}) {
+        const auto p=game::WorldPoint(map,{-277.5f,125});
+        if(Near(p.x,p.y,650) && !(focused.kind==InteractionKind::Door && focused.index==map)) label(p,map==0?"마을회관 · 출입 가능":"공동부엌 · 출입 가능",worldBuilding);
     }
+    if(district==0) {label({277.5f,125},"내 집 · 출입 가능",worldBuilding);label({160,125},"종묘점 · 씨앗 구매",worldBuilding);}
+    if(district==1) label(game::WorldPoint(1,{-160,125}),"마을상회 · 가구 구매",worldBuilding);
+    // Facility names remain discoverable; only the selected target carries an action label.
 }
 
 void DrawInteractionHint()
 {
-    if (tutorialStage < 8 || helpOpen || confirmReset || confirmExit || LifeModal())
-    {
-        return;
+    const auto target=FocusedInteraction();
+    static InteractionKind previousKind=InteractionKind::None;
+    static int previousIndex=-1;static double since=0;
+    if(target.kind!=previousKind || target.index!=previousIndex) {
+        previousKind=target.kind;previousIndex=target.index;since=glfwGetTime();
     }
-    if (!QuestModal() && !journal && memoryView < 0 && pendingChoice < 0)
-    {
-        const char *hint = nullptr;
-
-        for (auto &n : residents)
-        {
-            if (n.map == district && NearActor(n.name, {n.x, n.y}))
-            {
-                hint = "[스페이스] 안부·생활·작은 부탁";
-            }
-        }
-
-        for (int q = 0; q < 7; ++q)
-        {
-            const auto *s = CurrentStep(q);
-
-            if (s && s->npc < 0 && s->map == district &&
-                NearActor("quest-object-" + std::to_string(q), {s->x, s->y}, 38))
-            {
-                hint = "[스페이스] 조사·회수·작업";
-            }
-        }
-
-        if (StandingWarp() >= 0)
-        {
-            hint = "[스페이스] 연결된 길 방향 확인";
-        }
-
-        if (district == 0 && Near(kLifeFarm.x, kLifeFarm.y, 45))
-        {
-            hint = "[스페이스] 씨앗 심기·돌봄·수확";
-        }
-        if (district == 0 && Near(kLifeHome.x, kLifeHome.y, 45))
-        {
-            hint = "[스페이스] 오늘의 휴식";
-        }
-        if (hint)
-        {
-            Panel(640, 535, 380, 40);
-            UiText(478, 541, hint, gold, 330);
-        }
+    if(target.kind==InteractionKind::None) return;
+    if(glfwGetTime()-since<3) {
+        Panel(640,535,520,40);
+        const std::string prompt="[E / Space] "+target.label;
+        UiText(396,541,prompt.c_str(),gold,490);
     }
 }
 
 void DrawModalHud()
 {
+    if(demoMenuOpen) {
+        Panel(640,350,1060,600);
+        UiText(150,105,"교수님 시연  /  원하는 장면 바로 보기",gold,970);
+        UiText(150,145,demoActive?"시연 중 · 저장은 presentation 폴더에 분리됩니다. [9] 일반 진행 복귀":
+            "장면을 선택하면 현재 진행을 저장하고 별도의 시연 공간으로 이동합니다.",guideColor,970);
+        const char *entries[]={"[1] 마을 탐색 · 도입부 생략 / 주민 이동·대화",
+            "[2] 종묘점 · 씨앗 구매 / 시연 화폐 제공",
+            "[3] 내 밭 · 수확 가능한 호박 / Space로 수확",
+            "[4] 마을상회 · 가구 구매 / 시연 화폐 제공",
+            "[5] 완성된 내 집 · 가구 조사 / 침대에서 휴식",
+            "[6] 밤의 마을 · 달·조명 / 벤치 앉기·BGM",
+            "[7] 30일 결과 · 관계·수확·가구 요약",
+            "[8] 현재 시연에서 다음 날로 / 농사 성장 확인",
+            "[9] 시연 종료 · 시작 전 일반 진행으로 복귀"};
+        for(int i=0;i<9;++i) {
+            UiBox(640,185+i*39.f,984,34,i%2?Color{.90f,.91f,.81f}:Color{.94f,.94f,.86f});
+            UiText(166,190+i*39.f,entries[i],i==8?gold:paper,940);
+        }
+        UiText(150,577,"[F2 / ESC / Space] 메뉴 닫기 · 메뉴에서는 시간 정지",muted,970);
+        UiText(150,612,"시연 수치·진행은 일반 저장에 반영되지 않습니다. 게임을 재실행해도 일반 진행으로 시작합니다.",guideColor,970);
+        UiText(150,640,notice,muted,970);
+        return;
+    }
+    if(shopOpen>=0) {
+        Panel(640,350,960,560);
+        UiText(200,120,shopOpen==0?"마을상회 · 내 집 꾸미기":"종묘점 · 내 밭의 씨앗",gold);
+        char shopLine[256];
+        sprintf_s(shopLine,"보유 화폐 %d · 무 씨앗 %d · 호박 씨앗 %d · 다음 파종 %s",coins,homeEconomy.radishSeeds,homeEconomy.squashSeeds,homeEconomy.selectedCrop==0?"무":"호박");
+        UiText(200,160,shopLine,paper,880);
+        for(int i=0;i<(shopOpen==0?5:2);++i) {
+            const auto &item=shopOpen==0?homeProducts[i]:seedProducts[i];
+            sprintf_s(shopLine,"[%d] %s · %d 화폐 %s",i+1,item.name,item.price,item.bit && homeEconomy.Owns(item.bit)?"· 보유 중":"");
+            UiText(200,215+i*61.f,shopLine,gold,870);
+            UiText(220,239+i*61.f,item.effect,muted,840);
+        }
+        UiText(200,540,"가구는 구매 즉시 내 집에 배치 · 씨앗은 심을 때 1개 사용 · 구매 즉시 저장",guideColor,880);
+        UiParagraph(200,574,880,notice,paper,2,22);
+        UiText(200,614,"숫자 키로 구매 · Tab 파종 작물 변경 · ESC / Space 닫기",muted,880);return;
+    }
     char line[512];
     if (confirmExit)
     {
@@ -438,30 +509,30 @@ void DrawModalHud()
     }
     if (helpOpen)
     {
-        Panel(640, 350, 940, 560);
+        Panel(640, 350, 940, 600);
         UiText(210, 123, "한 달의 이웃  /  생활 안내", gold);
         UiText(210, 167, "한 달을 살며 관계를 쌓고, 앞선 이웃의 기록을 이어가세요.", paper);
         const char *shortcuts[] = {
-            "방향키 · WASD", "스페이스", "숫자 1~7", "탭", "B / N", "E / H", "F5 / F9", "F8", "F6"};
+            "방향키 · WASD", "E / Space", "숫자 1~7", "탭", "B / N", "E / H", "F5 / F9", "F8", "F6", "마우스 휠", "M / F2"};
         const char *rows[] = {"이동",
-                              "대화 · 조사 · 다음 이야기",
+                              "대화 · 조사 · 건물 출입 · 벤치 이용",
                               "대화 항목 · 선택지 · 수리 작업",
-                              "의뢰 일지 · 추적할 이야기 선택",
+                              "생활 시작 체크리스트 · 의뢰 목표",
                               "관계·생애 일지 / 다음 체류자 확인",
-                              "텃밭 돌봄 / 체험집 벤치에서 휴식",
+                              "선택한 대상 이용 / 근처 벤치에서 휴식",
                               "저장 / 저장 기록 불러오기",
                               "백업 후 마을 전체 초기화",
-                              "접속 중 생활 시간 1·10·30배속"};
-        for (int i = 0; i < 9; ++i)
+                              "접속 중 생활 시간 1·10·30배속", "화면 확대 / 축소", "소리 켜기·끄기 / 교수님 시연 메뉴"};
+        for (int i = 0; i < 11; ++i)
         {
-            UiText(210, 218 + i * 35.f, shortcuts[i], gold, 180);
-            UiText(410, 218 + i * 35.f, rows[i], i % 2 ? paper : textLight, 640);
+            UiText(210, 200 + i * 33.f, shortcuts[i], gold, 180);
+            UiText(410, 200 + i * 33.f, rows[i], i % 2 ? paper : textLight, 640);
         }
         UiText(210,
                568,
-               "접속 중 120초가 하루입니다. 대화 중에는 멈추고, 오프라인 시간은 반영하지 않습니다.",
+               "미니맵: 중앙 인물은 내 위치 · 주황 점은 현재 목표 · 집 모양은 내 집 · 먼 대상은 가장자리 표시",
                guideColor);
-        UiText(210, 604, "[F1] · [ESC] · [스페이스] 닫기", muted);
+        UiText(210, 604, "[F1] · [ESC] · [Space] 닫기   /   저장·불러오기와 조작 안내는 이 화면에서 확인", muted);
         return;
     }
     if (!confirmReset && DrawLifeModal())
@@ -493,27 +564,41 @@ void DrawModalHud()
         return;
     }
 
-    if (journal || memoryView >= 0 || pendingChoice >= 0)
+    if (journal || pendingChoice >= 0)
     {
-        Panel(640, 342, 960, 440);
+        Panel(640, 350, journal?1080:960, journal?500:440);
 
         if (journal)
         {
-            UiText(185, 157, "마을 부탁 일지", gold);
-            UiText(395, 157, "[1~7] 추적·기억 다시 보기    [탭] 닫기", muted);
+            UiText(130, 145, "마을 부탁 일지", gold);
+            UiText(380, 145, "[1~7] 목표 추적 · [Tab / ESC] 닫기", muted,710);
+            UiText(770,185,"생활 시작 체크리스트",gold,350);
+            const unsigned guideMask=LifeGuideMask();
+            for(int i=0;i<6;++i) {
+                const bool done=(guideMask&(1u<<i))!=0;
+                sprintf_s(line,"%s %s",done?"완료":"  ·  ",lifeGuideTitles[i]);
+                UiText(770,220+i*46.f,line,done?guideColor:paper,355);
+                UiText(770,240+i*46.f,lifeGuideDetails[i],muted,355);
+            }
+            UiText(770,510,"화폐는 의뢰 보상 · 작물 수확으로 마련",muted,355);
 
+            UiText(130, 550, tutorialStage<8?tutorialGoals[tutorialStage]:GoalText(tracked), muted, 1020);
+            sprintf_s(line,"오늘: %s · 대화 %d회 · 휴식 %s · 한 달 약 60분 (활동 시간)",
+                g_Life.wateredDay==g_Life.day?"텃밭 돌봄 완료":"텃밭 돌보기",g_Life.dailyContacts,
+                g_Life.lastRestDay==g_Life.day?"완료":"벤치·침대에서 쉬기");
+            UiText(130,580,line,muted,1020);
             for (int i = 0; i < 7; ++i)
             {
-                float y = 196 + i * 47.f;
-                UiBox(640,
+                float y = 195 + i * 46.f;
+                UiBox(430,
                       y,
-                      904,
+                      610,
                       41,
                       i == tracked ? Color{.86f, .89f, .75f} : Color{.93f, .93f, .85f});
                 sprintf_s(line, "%d  %s", i + 1, ResidentDisplayName(i));
-                UiText(196, y + 5, line, textLight, 356);
-                UiText(580, y + 5, districtNames[residents[i].map], muted, 160);
-                UiText(780,
+                UiText(140, y + 5, line, textLight, 260);
+                UiText(405, y + 5, districtNames[residents[i].map], muted, 140);
+                UiText(550,
                        y + 5,
                        progress[i].stage == 3   ? "완료"
                        : progress[i].stage == 2 ? "보고하기"
@@ -521,20 +606,8 @@ void DrawModalHud()
                                                 : "수락 가능",
                        gold);
                 sprintf_s(line, "%d/%d", progress[i].items, (int)quests[i].size());
-                UiText(1015, y + 5, line);
+                UiText(670, y + 5, line,muted,60);
             }
-        }
-        else if (memoryView >= 0)
-        {
-            UiText(196, 175, "한 달의 작은 기록", gold);
-            UiText(196, 240, ResidentDisplayName(memoryView), muted);
-            UiParagraph(196, 300, 860, residents[memoryView].memory, paper, 4);
-            UiParagraph(196,
-                        480,
-                        860,
-                        "[스페이스] 간직하기 · 주민에게 돌아가 선택하고 보고하세요.",
-                        muted,
-                        2);
         }
         else
         {

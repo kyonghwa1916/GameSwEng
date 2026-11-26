@@ -15,7 +15,7 @@ struct ArtInstance
 {
     std::string mesh;
     float x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, yaw = 0, walk = 0, phase = 0;
-    float r = 1, g = 1, b = 1;
+    float r = 1, g = 1, b = 1, sit = 0, glow = 0;
 };
 
 class StylizedRenderer
@@ -30,7 +30,7 @@ class StylizedRenderer
                 float focusX,
                 float focusY,
                 float hour,
-                bool rain);
+                bool rain, float indoorLight = 0);
     std::array<float, 2> Project(float x, float y, float z) const;
 
     void ScrollZoom(double steps)

@@ -3,8 +3,7 @@ enum class StoryTone
 {
     Dialogue,
     Guide,
-    Narration,
-    Memory
+    Narration
 };
 
 struct StoryLine
@@ -28,13 +27,9 @@ const std::vector<StoryLine> tutorialScenes[] = {
       "짐은 작은 가방 하나였다. 예전 명함은 굳이 꺼내지 않았다.",
       "이곳에서는 무슨 일을 했던 사람보다, 오늘 어떤 이웃인지로 기억되고 싶었다.",
       StoryTone::Dialogue},
-     {"나",
-      "내가 없는 동안 이전 생활이 사라지는 것은 아닐 것이다.",
-      "여기서의 한 달도, 언젠가 다음 사람에게 작은 기록으로 남겠지.",
-      StoryTone::Memory},
      {"첫 인사",
       "방향키 또는 W·A·S·D로 걸을 수 있습니다.",
-      "금빛 회관 표식에 다가가 스페이스를 누르세요. 대화도 같은 키로 넘깁니다.",
+      "회관 앞 안내판에 다가가 E 또는 스페이스를 누르세요. 대화는 스페이스로 넘깁니다.",
       StoryTone::Guide}},
     {{"마을마당",
       "회관 앞에는 누구의 글씨인지 다른 작업 메모가 나란히 붙어 있었다.",
@@ -62,10 +57,6 @@ const std::vector<StoryLine> tutorialScenes[] = {
       "그 말부터 해 줘서 고맙지. 할 수 있는 만큼 알려 주는 게 가장 도움이 돼요.",
       "오늘은 일지를 찾아 서로 이름을 아는 것까지만 합시다.",
       StoryTone::Dialogue},
-     {"장면",
-      "예전 직장에서는 모른다는 말을 맨 마지막에 했다.",
-      "여기서는 그 말이 일을 시작하는 방법일 수도 있겠다는 생각이 들었다.",
-      StoryTone::Memory},
      {"작은 부탁 · 공동밭의 첫 줄",
       "관련 물건: 공동밭 일지 — 아직 찾지 못했습니다.",
       "목표: 마당 오른쪽 윤서진에게 어제 밭 상태를 물어보세요.",
@@ -86,24 +77,12 @@ const std::vector<StoryLine> tutorialScenes[] = {
       StoryTone::Dialogue},
      {"관찰 기록",
       "메모: 물을 주기 전에 흙을 살펴본다.",
-      "금빛 벤치 표식에 다가가 스페이스를 눌러 공동밭 일지를 챙기세요.",
+      "가판대 옆 벤치에 다가가 E 또는 스페이스로 공동밭 일지를 챙기세요.",
       StoryTone::Guide}},
     {{"공동밭 일지",
       "벤치 아래에서 흙 묻은 일지를 찾았다. 물 준 날짜 옆에는 사람 이름이 있었다.",
       "비슷한 글씨가 조금씩 바뀌어 있었다. 먼저 다녀간 사람들의 기록이었다.",
       StoryTone::Narration},
-     {"이전 체류자의 메모",
-      "처음에는 언제 돌아갈지만 셌다. 나중에는 누구와 차를 마실지 셌다.",
-      "",
-      StoryTone::Memory},
-     {"다른 메모",
-      "나는 결국 돌아갔다. 그래도 함께 심은 나무가 자란다는 소식을 듣는다.",
-      "",
-      StoryTone::Memory},
-     {"나",
-      "남은 사람의 성공만 남겨 둔 일지가 아니었다.",
-      "돌아간 사람이 남긴 방법도 다음 사람의 하루를 돕고 있었다.",
-      StoryTone::Memory},
      {"일지 회수",
       "공동밭 일지를 챙겼습니다. 이전 사람의 기록은 지우지 않습니다.",
       "강도윤에게 돌아가 일지를 돌려주고 오늘 할 일을 이야기하세요.",
@@ -148,17 +127,13 @@ const std::vector<StoryLine> tutorialScenes[] = {
       "예전에 살던 분이 만든 작은 진열대도 아직 여기 있어요.",
       "그분이 돌아갔다고 이 자리를 치우지는 않았거든요.",
       StoryTone::Dialogue},
-     {"나",
-      "나는 성과를 적는 대신 오늘 이름을 나눈 사람들을 적기로 했다.",
-      "나중에는 이 하루도 누군가의 시작을 도울지 모른다.",
-      StoryTone::Memory},
      {"한유리",
       "먼저 마을마당 텃밭에 씨앗을 심어 보세요. 매일 한 번 돌보면 됩니다.",
       "궁금한 것이 생기면 부탁이 없어도 말을 걸어요.",
       StoryTone::Dialogue},
      {"한 달 살기 시작",
-      "접속 중 실제 플레이 120초가 하루입니다. 대화와 도움말에서는 시간이 멈춥니다.",
-      "B 관계·생애 일지 / F6 시간 배속 / 30일 뒤 전화로 정착·귀환 결과를 확인합니다.",
+      "마을마당 동쪽은 내 집입니다. 종묘점의 씨앗과 생활거리 상회의 가구로 내 공간을 채워 보세요.",
+      "[Tab] 생활 시작 체크리스트 · E / Space 구매·파종·출입 · [M] 소리 · 30일 뒤 결과 전화",
       StoryTone::Guide}}};
 const char *tutorialGoals[] = {"체험살이 안내장 읽기",
                                "회관 표식 살펴보기",
@@ -307,21 +282,25 @@ int TutorialPageCount(int stage)
     return stage >= 0 && stage < 8 ? (int)tutorialScenes[stage].size() : 0;
 }
 
-bool InMemoryScene()
-{
-    if (memoryView >= 0)
-    {
-        return true;
-    }
-
-    return tutorialStage < 8 && tutorialPage >= 0 &&
-           tutorialPage < TutorialPageCount(tutorialStage) &&
-           tutorialScenes[tutorialStage][tutorialPage].tone == StoryTone::Memory;
-}
 
 bool WatchReturned()
 {
     return (g_Life.activeId == 1 &&
             (tutorialStage >= 6 || (tutorialStage == 5 && tutorialPage >= 0))) ||
            progress[0].action || (g_Life.contributions[0] & (1u << 2));
+}
+
+// Only positional migration metadata remains for removed pages in older saves.
+int LegacyTutorialPageCount(int stage)
+{
+    const int removed[]={1,0,1,0,3,0,0,1};
+    return TutorialPageCount(stage)+(stage>=0 && stage<8 ? removed[stage] : 0);
+}
+int MigrateTutorialPage(int stage,int page)
+{
+    if(page<0 || stage>=8) return page;
+    const std::vector<int> removed[]={{3},{},{3},{},{1,2,3},{},{},{6}};
+    int mapped=page;
+    for(int old:removed[stage]) if(old<page) --mapped;
+    return (std::min)(mapped,TutorialPageCount(stage)-1);
 }

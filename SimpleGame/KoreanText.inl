@@ -89,7 +89,8 @@ void DrawText(float x,
               Color color,
               float maxWidth = 0,
               int maxLines = 1,
-              float lineHeight = 26)
+              float lineHeight = 26,
+              bool worldLabel = false)
 {
     if (!text || !*text)
     {
@@ -149,6 +150,17 @@ void DrawText(float x,
         return found->second / scale;
     };
     const auto lines = LayoutUiText(wide, maxWidth, maxLines, width);
+    if(worldLabel && !lines.empty()) {
+        float textWidth=0;
+        for(const auto &line:lines) {
+            float lineWidth=0;for(wchar_t ch:line) lineWidth+=width(ch);
+            textWidth=(std::max)(textWidth,lineWidth);
+        }
+        // Logical pixel coordinates keep the backing snug at every zoom and window size.
+        const float centerX=x+textWidth/1280.f,centerY=y+5.f/360;
+        g_BatchRenderer.Submit({centerX,centerY,(textWidth+14)/1280.f,13.f/360,.30f,.40f,.48f});
+        g_BatchRenderer.Submit({centerX,centerY,(textWidth+12)/1280.f,12.f/360,.055f,.085f,.12f});
+    }
     g_BatchRenderer.Flush(game::FlushReason::Text);
     glUseProgram(0);
     glColor3f(color.r, color.g, color.b);

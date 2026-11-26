@@ -60,10 +60,10 @@ struct Memorial
     int resident = 0, generation = 0, birthYear = 0, deathYear = 0, bondAtDeath = 0;
 };
 
-struct LifeMemory
+// Transient notifications for the live monitor; never saved or exposed as collectibles.
+struct LifeEvent
 {
-    std::uint64_t id = 0;
-    int year = 0, day = 0, character = 0, resident = -1;
+    int character = 0, resident = -1;
     std::string kind, text;
 };
 
@@ -86,8 +86,7 @@ class LifeSimulation
     std::array<std::uint32_t, ResidentCount> contributions{};
     std::vector<CharacterHistory> characters;
     std::vector<Memorial> memorials;
-    std::vector<LifeMemory> memories;
-    std::uint64_t memorySequence = 0;
+    std::vector<LifeEvent> TakeEvents();
 
     bool Advance(double activeSeconds);
     bool Socialize(int resident, SocialAction action, std::string &message);
@@ -109,7 +108,8 @@ class LifeSimulation
     bool Read(std::istream &stream); // Transactional: rejected data never mutates this object.
 
   private:
-    void Remember(const std::string &kind,
+    std::vector<LifeEvent> pendingEvents_;
+    void EmitEvent(const std::string &kind,
                   int resident,
                   const std::string &text,
                   int character = 0);

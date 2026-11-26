@@ -50,7 +50,7 @@ void AddWorldText(Actor &parent,
                                      ? 2.7f
                                      : offset.y / 100 + .63f;
             const auto screen = g_StylizedRenderer.Project(p.x / 100, p.y / 100, height);
-            DrawText(screen[0] + offset.x / 640, screen[1], text(), color());
+            DrawText(screen[0] + offset.x / 640, screen[1], text(), color(),300,1,26,true);
         }));
 
     actor->Position() = offset;
@@ -338,7 +338,7 @@ void CreateResidentHome(Actor &region, int i)
         },
         []()
         {
-            return paper;
+            return worldBuilding;
         });
 }
 
@@ -406,7 +406,7 @@ void InitializeScene()
                 },
                 []()
                 {
-                    return paper;
+                    return worldName;
                 });
             AddWorldText(
                 npc,
@@ -418,7 +418,7 @@ void InitializeScene()
                 },
                 [i]()
                 {
-                    return progress[i].stage == 3 ? muted : gold;
+                    return progress[i].stage == 3 ? worldBuilding : worldObjective;
                 });
         }
     }
@@ -447,7 +447,7 @@ void InitializeScene()
             },
             []()
             {
-                return textLight;
+                return worldBuilding;
             });
     }
 
@@ -506,7 +506,7 @@ void InitializeScene()
             },
             []()
             {
-                return gold;
+                return worldObjective;
             });
     }
 
@@ -571,11 +571,11 @@ void InitializeScene()
         {-44, 40},
         []()
         {
-            return "작은 텃밭";
+            return "내 밭 · 씨앗을 심고 수확하기";
         },
         []()
         {
-            return guideColor;
+            return worldObjective;
         });
     AddPixelActor(world,
                   "life-home",
@@ -596,11 +596,10 @@ void InitializeScene()
         },
         []()
         {
-            return paper;
+            return worldBuilding;
         });
 
     Actor &effects = g_Scene.Add(std::unique_ptr<Actor>(new Actor("effects")));
-    AddPixelActor(effects, "objective-beacon", {}, 15, DrawObjectiveBeacon);
     AddPixelActor(effects,
                   "rain",
                   {},
@@ -632,9 +631,10 @@ void InitializeScene()
     AddPixelActor(ui, "quest-tracker", {}, 10, DrawQuestTracker, {}, RenderPass::Overlay);
     AddPixelActor(ui, "notice", {}, 10, DrawNoticeHud, {}, RenderPass::Overlay);
     AddPixelActor(ui, "inventory", {}, 10, DrawInventoryHud, {}, RenderPass::Overlay);
-    AddPixelActor(ui, "actions", {}, 10, DrawActionsHud, {}, RenderPass::Overlay);
+    AddPixelActor(ui, "minimap", {}, 12, DrawMinimap, {}, RenderPass::Overlay);
     AddPixelActor(ui, "controls", {}, 10, DrawControlsHud, {}, RenderPass::Overlay);
     AddPixelActor(ui, "navigation", {}, 10, DrawNavigationHud, {}, RenderPass::Overlay);
+    AddPixelActor(ui, "facility-labels", {}, 5, DrawFacilityLabels, {}, RenderPass::Overlay);
     AddPixelActor(ui, "interaction-hint", {}, 10, DrawInteractionHint, {}, RenderPass::Overlay);
     AddPixelActor(ui, "dialogue-and-journal", {}, 40, DrawModalHud, {}, RenderPass::Overlay);
     AddPixelActor(
