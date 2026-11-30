@@ -77,6 +77,8 @@ bool keys[256] = {}, journal = false, rain = true, postFx = true;
 bool confirmReset = false;
 bool helpOpen = false, confirmExit = false;
 bool demoMenuOpen=false, demoActive=false;
+bool titleOpen=false,titleHasSave=false,titleConfirmNew=false,demoFromTitle=false;
+int titleSelection=0;
 std::wstring demoOriginalDirectory;
 bool lifeJournalOpen = false, nextCharacterPrompt = false;
 int socialNpc = -1, lifeJournalTab = 0, lifeTimeScale = 1;
@@ -105,7 +107,7 @@ const char *ResidentDisplayName(int index)
 
 bool LifeModal()
 {
-    return demoMenuOpen || shopOpen>=0 || socialNpc >= 0 || lifeJournalOpen || nextCharacterPrompt || g_Life.callPending;
+    return titleOpen || demoMenuOpen || shopOpen>=0 || socialNpc >= 0 || lifeJournalOpen || nextCharacterPrompt || g_Life.callPending;
 }
 
 std::string CurrentStoryText(const char *text)
@@ -561,6 +563,7 @@ bool CurrentNavigation(NavigationGoal &goal)
 const char *ClockPauseReason()
 {
     if(!g_PlayerActor.IsActive()) return "플레이어 비활성";
+    if(titleOpen) return "타이틀 화면";
     if(demoMenuOpen) return "시연 메뉴";
     if(confirmReset || confirmExit) return "확인창";
     if(helpOpen) return "도움말";

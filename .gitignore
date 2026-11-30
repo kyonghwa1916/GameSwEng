@@ -31,4 +31,5 @@ world_monitor_logs/
 # Local builds and submission packages
 /build/
 /dist/
+/backups/
 

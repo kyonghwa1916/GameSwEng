@@ -453,6 +453,54 @@ void DrawInteractionHint()
 
 void DrawModalHud()
 {
+    if(titleOpen) {
+        UiBox(640,360,1280,720,{.90f,.93f,.83f});
+        UiBox(300,360,600,720,{.20f,.34f,.29f});
+        UiBox(300,610,600,220,{.28f,.43f,.32f});
+        UiText(100,115,"한 달의 이웃",{1.f,.90f,.61f},440);
+        UiBox(212,137,224,2,{.75f,.67f,.44f});
+        UiText(100,177,"은퇴 후, 나의 속도로 살아가는 한 달",{.93f,.94f,.83f},440);
+        // A small original village illustration, using the game's existing matte palette.
+        for(int row=-28;row<=28;++row)
+            UiBox(458,260+row,2*std::sqrt((std::max)(0.f,784.f-row*row)),1,{1.f,.86f,.51f});
+        UiBox(298,477,360,28,{.65f,.66f,.45f});
+        UiBox(300,407,236,126,{.84f,.80f,.60f});
+        for(int row=0;row<65;++row) UiBox(300,295+row,10+row*4.3f,1,{.69f,.42f,.28f});
+        UiBox(300,429,40,82,{.35f,.43f,.34f});
+        for(float x:{232.f,368.f}) {
+            UiBox(x,399,42,45,{.45f,.62f,.62f});
+            UiBox(x,399,3,45,{.92f,.88f,.68f});
+            UiBox(x,399,42,3,{.92f,.88f,.68f});
+        }
+        UiBox(300,537,46,94,{.80f,.76f,.55f});
+        for(float x:{125.f,468.f}) {
+            UiBox(x,460,9,65,{.47f,.37f,.24f});
+            for(int row=-37;row<=37;++row)
+                UiBox(x,386+row,2*std::sqrt((std::max)(0.f,1369.f-row*row)),1,{.38f,.56f,.35f});
+        }
+        UiText(100,640,"이웃을 만나고, 내 공간을 채우고, 하루를 돌보세요.",{.96f,.96f,.86f},440);
+        UiText(680,130,"한 달의 이웃  /  시작하기",gold,510);
+        UiText(680,176,"작은 마을에서 이어지는 나의 생활",muted,510);
+        const char *options[]={"[1] 이어하기","[2] 새 게임","[3] 테스트 및 시연","[4] 종료"};
+        const char *descriptions[]={titleHasSave?"저장한 날과 장소에서 계속합니다.":"불러올 수 있는 저장 기록이 없습니다.",
+            "첫날부터 나의 한 달을 시작합니다.","구매 · 농사 · 집 · 밤 · 결과로 바로 이동", "게임을 종료합니다."};
+        for(int i=0;i<4;++i) {
+            const float y=260+i*82.f;const bool selected=titleSelection==i;
+            UiBox(920,y,492,70,selected?Color{.20f,.34f,.29f}:Color{.96f,.96f,.89f});
+            UiText(700,y-6,options[i],selected?Color{1.f,.90f,.61f}:i==0&&!titleHasSave?muted:paper,440);
+            UiText(700,y+20,descriptions[i],selected?Color{.94f,.95f,.88f}:muted,440);
+        }
+        UiText(680,603,"↑ ↓ 선택 · Enter / Space 확인 · 숫자 키 바로 선택",muted,520);
+        UiText(680,640,g_Audio.IsMuted()?"[F2] 시연 메뉴 · [M] 소리 꺼짐 / 다시 켜기":"[F2] 시연 메뉴 · [M] 소리 켜짐 / 음소거",guideColor,520);
+        if(titleConfirmNew) {
+            Panel(640,355,870,290);
+            UiText(245,278,"새로운 한 달을 시작할까요?",gold,790);
+            UiParagraph(245,325,790,"현재 저장은 백업한 뒤 새 게임으로 시작합니다. 취소하면 기존 기록을 이어갈 수 있습니다.",paper,2);
+            UiText(245,405,"[1] 백업하고 새 게임 시작",guideColor,790);
+            UiText(245,448,"[2 / ESC] 취소",muted,790);
+        }
+        return;
+    }
     if(demoMenuOpen) {
         Panel(640,350,1060,600);
         UiText(150,105,"교수님 시연  /  원하는 장면 바로 보기",gold,970);

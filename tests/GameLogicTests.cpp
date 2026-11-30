@@ -883,6 +883,25 @@ int main()
         Check(!StartPresentation(1) && !demoActive && coins==37,"Failed presentation setup mutated normal play");
         g_SaveDirectory=normalDirectory;
         std::puts("PASS: F2 presets, interactive demo actions, next day, isolated autosaves and safe normal restoration");
+        titleOpen=true;titleHasSave=true;titleSelection=0;
+        const auto titleClock=g_Life.daySeconds;TickWorld(.5f);
+        Check(g_Life.daySeconds==titleClock && ClockPauseReason(),"Title screen does not pause gameplay");
+        SpecialKeyInput(GLFW_KEY_F8,0,0);Check(!confirmReset,"Title input reached gameplay reset");
+        Press(' ');Check(!titleOpen && coins==37,"Title Continue did not preserve loaded progress");
+        titleOpen=true;Press('2');
+        Check(titleConfirmNew && coins==37,"Title New Game overwrites progress without confirmation");
+        Press(27);Check(titleOpen && !titleConfirmNew && coins==37,"Title new-game cancellation failed");
+        Press('3');Check(!titleOpen && demoFromTitle && demoMenuOpen,"Title cannot open presentation menu");
+        Press(27);Check(titleOpen && !demoFromTitle && !demoMenuOpen,"Presentation cancel cannot return to title");
+        Press('3');Press('5');Check(demoActive && interiorMap==2,"Title cannot start furnished-house demo");
+        SpecialKeyInput(GLFW_KEY_F2,0,0);Press('9');
+        Check(titleOpen && !demoActive && !demoFromTitle && coins==37,"Presentation restore does not return to title with normal progress");
+        Press('2');Press('1');
+        Check(!titleOpen && !titleConfirmNew && tutorialStage==0 && tutorialPage==0 && coins==0,
+              "Confirmed title New Game does not begin the introduction");
+        Check(GetFileAttributesW(SavePath(L"one_month_world.backup.txt").c_str())!=INVALID_FILE_ATTRIBUTES,
+              "Title New Game did not back up the existing save");
+        std::puts("PASS: title pause, continue, new-game confirmation/backup and presentation return");
         }
         const auto mapCenter=game::ProjectMinimap({120,-300},{120,-300});
         Check(mapCenter.offset.x==0 && mapCenter.offset.y==0 && !mapCenter.edge,"Minimap does not keep player centred");

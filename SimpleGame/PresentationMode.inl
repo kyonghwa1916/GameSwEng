@@ -1,7 +1,7 @@
 // Presentation presets use a separate save directory. Normal progress is checkpointed once.
 bool RestoreNormalPlay()
 {
-    if(!demoActive) {demoMenuOpen=false;return true;}
+    if(!demoActive) {demoMenuOpen=false;if(demoFromTitle) {titleOpen=true;demoFromTitle=false;}return true;}
     const auto presentationDirectory=g_SaveDirectory;
     g_SaveDirectory=demoOriginalDirectory;
     if(!LoadWorld()) {
@@ -12,6 +12,7 @@ bool RestoreNormalPlay()
     }
     demoActive=demoMenuOpen=false;
     demoOriginalDirectory.clear();
+    if(demoFromTitle) {titleOpen=true;demoFromTitle=false;}
     ShowLifeMessage("시연을 마치고 시작 전의 일반 진행으로 돌아왔습니다.",false);
     return true;
 }
@@ -100,7 +101,10 @@ void PresentationNextDay()
 bool HandlePresentationInput(unsigned char key)
 {
     if(!demoMenuOpen) return false;
-    if(key==27 || key==' ') demoMenuOpen=false;
+    if(key==27 || key==' ') {
+        demoMenuOpen=false;
+        if(demoFromTitle && !demoActive) {titleOpen=true;demoFromTitle=false;}
+    }
     else if(key>='1' && key<='7') StartPresentation(key-'0');
     else if(key=='8') PresentationNextDay();
     else if(key=='9') RestoreNormalPlay();

@@ -400,12 +400,30 @@ void Idle()
 void KeyInput(unsigned char key, int, int)
 {
     g_Scene.Update(0);
-    if(HandlePresentationInput(key)) return;
 
     if(key=='m' || key=='M') {
         ShowLifeMessage(g_Audio.ToggleMute()?"소리를 껐습니다. [M] 다시 켜기":"BGM과 효과음을 켰습니다. [M] 음소거",false);
         return;
     }
+    if(titleOpen) {
+        if(titleConfirmNew) {
+            if(key=='1') {if(ResetWorld()) {titleOpen=false;titleConfirmNew=false;}}
+            else if(key=='2' || key==27) titleConfirmNew=false;
+            return;
+        }
+        if(key=='\r' || key==' ') key=static_cast<unsigned char>('1'+titleSelection);
+        if(key>='1' && key<='4') titleSelection=key-'1';
+        if(key=='1' && titleHasSave) titleOpen=false;
+        else if(key=='2') {
+            if(GetFileAttributesW(SavePath().c_str())!=INVALID_FILE_ATTRIBUTES) titleConfirmNew=true;
+            else if(ResetWorld()) titleOpen=false;
+        }
+        else if(key=='3') {titleOpen=false;demoFromTitle=true;demoMenuOpen=true;}
+        else if(key=='4' || key==27) {if(g_Window) glfwSetWindowShouldClose(g_Window,GLFW_TRUE);}
+        std::fill(std::begin(keys),std::end(keys),false);
+        return;
+    }
+    if(HandlePresentationInput(key)) return;
 
     if (key >= 'A' && key <= 'Z')
     {
@@ -551,9 +569,18 @@ void KeyInput(unsigned char key, int, int)
 
 void SpecialKeyInput(int key, int, int)
 {
+    if(titleOpen) {
+        if(key==GLFW_KEY_F2 && !titleConfirmNew) KeyInput('3',0,0);
+        else if(!titleConfirmNew && (key==GLFW_KEY_UP || key==GLFW_KEY_DOWN)) {
+            titleSelection=(titleSelection+(key==GLFW_KEY_UP?3:1))%4;
+            if(!titleHasSave && titleSelection==0) titleSelection=key==GLFW_KEY_UP?3:1;
+        }
+        return;
+    }
     if(key==GLFW_KEY_F2) {
         if(confirmExit || confirmReset) return;
         demoMenuOpen=!demoMenuOpen;helpOpen=false;
+        if(!demoMenuOpen && demoFromTitle && !demoActive) {titleOpen=true;demoFromTitle=false;}
         std::fill(std::begin(keys),std::end(keys),false);return;
     }
     if(demoMenuOpen) return;
@@ -646,7 +673,7 @@ void BeginRemoteInput()
         g_RemoteActive = true;
         g_RemoteEnd = Clock::now() + std::chrono::milliseconds(g_RemoteCommand.durationMs);
     }
-    if (confirmReset || confirmExit || helpOpen || demoMenuOpen)
+    if (confirmReset || confirmExit || helpOpen || demoMenuOpen || titleOpen)
     {
         g_WorldMonitor.FinishCommand(
             g_RemoteCommand.id,
@@ -864,7 +891,7 @@ int RunGame(int argc, char **argv)
     glfwSetWindowCloseCallback(g_Window,
                                [](GLFWwindow *window)
                                {
-                                   if (!SaveWorld())
+                                   if (!titleOpen && !SaveWorld())
                                    {
                                        glfwSetWindowShouldClose(window, GLFW_FALSE);
                                    }
@@ -929,6 +956,7 @@ int RunGame(int argc, char **argv)
                            {
                                ascii = ' ';
                            }
+                           else if(key==GLFW_KEY_ENTER || key==GLFW_KEY_KP_ENTER) ascii='\r';
                            else if (key == GLFW_KEY_TAB)
                            {
                                ascii = '\t';
@@ -973,7 +1001,8 @@ int RunGame(int argc, char **argv)
                        });
     g_PlayerX = 0;
     g_PlayerY = 0;
-    LoadWorld();
+    titleHasSave=LoadWorld();
+    titleOpen=true;titleConfirmNew=false;titleSelection=titleHasSave?0:1;
     InitializeScene();
     g_FrameProfiler.Event(g_Audio.Initialize()?"audio=original_score_winmm":"audio=unavailable_silent_fallback");
     RefreshMonitoring(true);
