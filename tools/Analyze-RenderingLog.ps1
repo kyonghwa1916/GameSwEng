@@ -106,8 +106,8 @@ Import-Csv -LiteralPath $source -Encoding UTF8 | ForEach-Object {
             if ((Number $row.flush_capacity) -gt 0) { $capacityFrames++ }
             if ($grew) { $growthFrames++ }
 
-            $state = 'map={0}, tutorial={1}, rain={2}, post={3}, memory={4}, size={5}x{6}' -f
-                $row.district, $row.tutorial, $row.rain, $row.post_fx, $row.memory,
+            $state = 'map={0}, tutorial={1}, rain={2}, post={3}, size={4}x{5}' -f
+                $row.district, $row.tutorial, $row.rain, $row.post_fx,
                 $row.width, $row.height
             if (-not $stateCounts.ContainsKey($state)) { $stateCounts[$state] = 0 }
             $stateCounts[$state]++
