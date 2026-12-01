@@ -12,3 +12,24 @@
 *.suo 
 *.db 
 
+# Local play progress
+last_light_save.txt
+last_light_save.backup.txt
+last_light_save.tmp
+last_light_quests3.txt
+last_light_quests3.tmp
+last_light_quests3.backup.txt
+one_month_world.txt
+one_month_world.tmp
+one_month_world.backup.txt
+
+# Generated renderer caches and per-session profiling output
+mesh_cache/
+performance_logs/
+world_monitor_logs/
+
+# Local builds and submission packages
+/build/
+/dist/
+/backups/
+

@@ -1,0 +1,649 @@
+{
+  "style": "original warm matte 2.5D",
+  "camera": "orthographic quarter view",
+  "character_head_ratio": 3.3,
+  "metallic": 0,
+  "roughness": 0.88,
+  "local_ao_rays": 6,
+  "models": [
+    {
+      "name": "player",
+      "triangles": 36500,
+      "parts": [
+        "player/pelvis shaped trousers",
+        "player/shirt chest waist shoulders",
+        "player/neck transition",
+        "player/trouser thigh knee calf L",
+        "player/shoe toe instep heel L",
+        "player/shoe sole edge L",
+        "player/trouser thigh knee calf R",
+        "player/shoe toe instep heel R",
+        "player/shoe sole edge R",
+        "player/sleeve shoulder upper arm L",
+        "player/continuous arm wrist palm fingers L",
+        "player/hand thumb L",
+        "player/sleeve shoulder upper arm R",
+        "player/continuous arm wrist palm fingers R",
+        "player/hand thumb R",
+        "player/face cranium cheeks jaw",
+        "player/eye",
+        "player/soft brow",
+        "player/ear pinna -1",
+        "player/eye.001",
+        "player/soft brow.001",
+        "player/ear pinna 1",
+        "player/small relaxed smile",
+        "player/fitted swept hair shell",
+        "player/swept hair lock 0",
+        "player/swept hair lock 1",
+        "player/swept hair lock 2",
+        "player/swept hair lock 3",
+        "player/fitted work apron",
+        "player/apron strap -1",
+        "player/apron strap 1",
+        "player/apron pocket"
+      ],
+      "rig_bones": 15
+    },
+    {
+      "name": "npc0",
+      "triangles": 37020,
+      "parts": [
+        "npc0/pelvis shaped trousers",
+        "npc0/shirt chest waist shoulders",
+        "npc0/neck transition",
+        "npc0/trouser thigh knee calf L",
+        "npc0/shoe toe instep heel L",
+        "npc0/shoe sole edge L",
+        "npc0/trouser thigh knee calf R",
+        "npc0/shoe toe instep heel R",
+        "npc0/shoe sole edge R",
+        "npc0/sleeve shoulder upper arm L",
+        "npc0/continuous arm wrist palm fingers L",
+        "npc0/hand thumb L",
+        "npc0/sleeve shoulder upper arm R",
+        "npc0/continuous arm wrist palm fingers R",
+        "npc0/hand thumb R",
+        "npc0/face cranium cheeks jaw",
+        "npc0/eye",
+        "npc0/soft brow",
+        "npc0/ear pinna -1",
+        "npc0/eye.001",
+        "npc0/soft brow.001",
+        "npc0/ear pinna 1",
+        "npc0/small relaxed smile",
+        "npc0/fitted swept hair shell",
+        "npc0/swept hair lock 0",
+        "npc0/swept hair lock 1",
+        "npc0/swept hair lock 2",
+        "npc0/swept hair lock 3",
+        "npc0/grey temple -1",
+        "npc0/grey temple 1",
+        "npc0/fitted work apron",
+        "npc0/apron strap -1",
+        "npc0/apron strap 1",
+        "npc0/apron pocket"
+      ],
+      "rig_bones": 15
+    },
+    {
+      "name": "npc1",
+      "triangles": 34460,
+      "parts": [
+        "npc1/pelvis shaped trousers",
+        "npc1/shirt chest waist shoulders",
+        "npc1/neck transition",
+        "npc1/trouser thigh knee calf L",
+        "npc1/shoe toe instep heel L",
+        "npc1/shoe sole edge L",
+        "npc1/trouser thigh knee calf R",
+        "npc1/shoe toe instep heel R",
+        "npc1/shoe sole edge R",
+        "npc1/sleeve shoulder upper arm L",
+        "npc1/continuous arm wrist palm fingers L",
+        "npc1/hand thumb L",
+        "npc1/sleeve shoulder upper arm R",
+        "npc1/continuous arm wrist palm fingers R",
+        "npc1/hand thumb R",
+        "npc1/face cranium cheeks jaw",
+        "npc1/eye",
+        "npc1/soft brow",
+        "npc1/ear pinna -1",
+        "npc1/eye.001",
+        "npc1/soft brow.001",
+        "npc1/ear pinna 1",
+        "npc1/small relaxed smile",
+        "npc1/fitted swept hair shell",
+        "npc1/swept hair lock 0",
+        "npc1/swept hair lock 1",
+        "npc1/swept hair lock 2",
+        "npc1/swept hair lock 3",
+        "npc1/folded collar -1",
+        "npc1/folded collar 1"
+      ],
+      "rig_bones": 15
+    },
+    {
+      "name": "npc2",
+      "triangles": 37584,
+      "parts": [
+        "npc2/pelvis shaped trousers",
+        "npc2/shirt chest waist shoulders",
+        "npc2/neck transition",
+        "npc2/trouser thigh knee calf L",
+        "npc2/shoe toe instep heel L",
+        "npc2/shoe sole edge L",
+        "npc2/trouser thigh knee calf R",
+        "npc2/shoe toe instep heel R",
+        "npc2/shoe sole edge R",
+        "npc2/sleeve shoulder upper arm L",
+        "npc2/continuous arm wrist palm fingers L",
+        "npc2/hand thumb L",
+        "npc2/sleeve shoulder upper arm R",
+        "npc2/continuous arm wrist palm fingers R",
+        "npc2/hand thumb R",
+        "npc2/face cranium cheeks jaw",
+        "npc2/eye",
+        "npc2/soft brow",
+        "npc2/ear pinna -1",
+        "npc2/eye.001",
+        "npc2/soft brow.001",
+        "npc2/ear pinna 1",
+        "npc2/small relaxed smile",
+        "npc2/fitted swept hair shell",
+        "npc2/swept hair lock 0",
+        "npc2/swept hair lock 1",
+        "npc2/swept hair lock 2",
+        "npc2/swept hair lock 3",
+        "npc2/tied back hair",
+        "npc2/fitted work apron",
+        "npc2/apron strap -1",
+        "npc2/apron strap 1",
+        "npc2/apron pocket"
+      ],
+      "rig_bones": 15
+    },
+    {
+      "name": "npc3",
+      "triangles": 37584,
+      "parts": [
+        "npc3/pelvis shaped trousers",
+        "npc3/shirt chest waist shoulders",
+        "npc3/neck transition",
+        "npc3/trouser thigh knee calf L",
+        "npc3/shoe toe instep heel L",
+        "npc3/shoe sole edge L",
+        "npc3/trouser thigh knee calf R",
+        "npc3/shoe toe instep heel R",
+        "npc3/shoe sole edge R",
+        "npc3/sleeve shoulder upper arm L",
+        "npc3/continuous arm wrist palm fingers L",
+        "npc3/hand thumb L",
+        "npc3/sleeve shoulder upper arm R",
+        "npc3/continuous arm wrist palm fingers R",
+        "npc3/hand thumb R",
+        "npc3/face cranium cheeks jaw",
+        "npc3/eye",
+        "npc3/soft brow",
+        "npc3/ear pinna -1",
+        "npc3/eye.001",
+        "npc3/soft brow.001",
+        "npc3/ear pinna 1",
+        "npc3/small relaxed smile",
+        "npc3/fitted swept hair shell",
+        "npc3/swept hair lock 0",
+        "npc3/swept hair lock 1",
+        "npc3/swept hair lock 2",
+        "npc3/swept hair lock 3",
+        "npc3/tied back hair",
+        "npc3/fitted work apron",
+        "npc3/apron strap -1",
+        "npc3/apron strap 1",
+        "npc3/apron pocket"
+      ],
+      "rig_bones": 15
+    },
+    {
+      "name": "npc4",
+      "triangles": 35668,
+      "parts": [
+        "npc4/pelvis shaped trousers",
+        "npc4/shirt chest waist shoulders",
+        "npc4/neck transition",
+        "npc4/trouser thigh knee calf L",
+        "npc4/shoe toe instep heel L",
+        "npc4/shoe sole edge L",
+        "npc4/trouser thigh knee calf R",
+        "npc4/shoe toe instep heel R",
+        "npc4/shoe sole edge R",
+        "npc4/sleeve shoulder upper arm L",
+        "npc4/continuous arm wrist palm fingers L",
+        "npc4/hand thumb L",
+        "npc4/sleeve shoulder upper arm R",
+        "npc4/continuous arm wrist palm fingers R",
+        "npc4/hand thumb R",
+        "npc4/face cranium cheeks jaw",
+        "npc4/eye",
+        "npc4/soft brow",
+        "npc4/ear pinna -1",
+        "npc4/eye.001",
+        "npc4/soft brow.001",
+        "npc4/ear pinna 1",
+        "npc4/small relaxed smile",
+        "npc4/fitted swept hair shell",
+        "npc4/swept hair lock 0",
+        "npc4/swept hair lock 1",
+        "npc4/swept hair lock 2",
+        "npc4/swept hair lock 3",
+        "npc4/folded collar -1",
+        "npc4/folded collar 1",
+        "npc4/work cap",
+        "npc4/work cap visor"
+      ],
+      "rig_bones": 15
+    },
+    {
+      "name": "npc5",
+      "triangles": 34460,
+      "parts": [
+        "npc5/pelvis shaped trousers",
+        "npc5/shirt chest waist shoulders",
+        "npc5/neck transition",
+        "npc5/trouser thigh knee calf L",
+        "npc5/shoe toe instep heel L",
+        "npc5/shoe sole edge L",
+        "npc5/trouser thigh knee calf R",
+        "npc5/shoe toe instep heel R",
+        "npc5/shoe sole edge R",
+        "npc5/sleeve shoulder upper arm L",
+        "npc5/continuous arm wrist palm fingers L",
+        "npc5/hand thumb L",
+        "npc5/sleeve shoulder upper arm R",
+        "npc5/continuous arm wrist palm fingers R",
+        "npc5/hand thumb R",
+        "npc5/face cranium cheeks jaw",
+        "npc5/eye",
+        "npc5/soft brow",
+        "npc5/ear pinna -1",
+        "npc5/eye.001",
+        "npc5/soft brow.001",
+        "npc5/ear pinna 1",
+        "npc5/small relaxed smile",
+        "npc5/fitted swept hair shell",
+        "npc5/swept hair lock 0",
+        "npc5/swept hair lock 1",
+        "npc5/swept hair lock 2",
+        "npc5/swept hair lock 3",
+        "npc5/folded collar -1",
+        "npc5/folded collar 1"
+      ],
+      "rig_bones": 15
+    },
+    {
+      "name": "npc6",
+      "triangles": 38104,
+      "parts": [
+        "npc6/pelvis shaped trousers",
+        "npc6/shirt chest waist shoulders",
+        "npc6/neck transition",
+        "npc6/trouser thigh knee calf L",
+        "npc6/shoe toe instep heel L",
+        "npc6/shoe sole edge L",
+        "npc6/trouser thigh knee calf R",
+        "npc6/shoe toe instep heel R",
+        "npc6/shoe sole edge R",
+        "npc6/sleeve shoulder upper arm L",
+        "npc6/continuous arm wrist palm fingers L",
+        "npc6/hand thumb L",
+        "npc6/sleeve shoulder upper arm R",
+        "npc6/continuous arm wrist palm fingers R",
+        "npc6/hand thumb R",
+        "npc6/face cranium cheeks jaw",
+        "npc6/eye",
+        "npc6/soft brow",
+        "npc6/ear pinna -1",
+        "npc6/eye.001",
+        "npc6/soft brow.001",
+        "npc6/ear pinna 1",
+        "npc6/small relaxed smile",
+        "npc6/fitted swept hair shell",
+        "npc6/swept hair lock 0",
+        "npc6/swept hair lock 1",
+        "npc6/swept hair lock 2",
+        "npc6/swept hair lock 3",
+        "npc6/tied back hair",
+        "npc6/grey temple -1",
+        "npc6/grey temple 1",
+        "npc6/fitted work apron",
+        "npc6/apron strap -1",
+        "npc6/apron strap 1",
+        "npc6/apron pocket"
+      ],
+      "rig_bones": 15
+    },
+    {
+      "name": "ground",
+      "triangles": 216,
+      "parts": [
+        "ground/soil island",
+        "ground/turf"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "path",
+      "triangles": 108,
+      "parts": [
+        "path/gravel"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "grass_patch",
+      "triangles": 16,
+      "parts": [
+        "grass_patch/meadow pigment"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "tree",
+      "triangles": 1664,
+      "parts": [
+        "tree/trunk",
+        "tree/branch",
+        "tree/branch.001",
+        "tree/branch.002",
+        "tree/crown",
+        "tree/crown.001",
+        "tree/crown.002",
+        "tree/crown.003"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "bush",
+      "triangles": 504,
+      "parts": [
+        "bush/leaf mound",
+        "bush/leaf mound.001",
+        "bush/leaf mound.002"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "rock",
+      "triangles": 112,
+      "parts": [
+        "rock/rounded stone"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "flowers",
+      "triangles": 2508,
+      "parts": [
+        "flowers/stem",
+        "flowers/petal",
+        "flowers/petal.001",
+        "flowers/petal.002",
+        "flowers/petal.003",
+        "flowers/petal.004",
+        "flowers/pollen",
+        "flowers/stem.001",
+        "flowers/petal.005",
+        "flowers/petal.006",
+        "flowers/petal.007",
+        "flowers/petal.008",
+        "flowers/petal.009",
+        "flowers/pollen.001",
+        "flowers/stem.002",
+        "flowers/petal.010",
+        "flowers/petal.011",
+        "flowers/petal.012",
+        "flowers/petal.013",
+        "flowers/petal.014",
+        "flowers/pollen.002"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "house",
+      "triangles": 1976,
+      "parts": [
+        "house/foundation",
+        "house/limewash",
+        "house/front timber",
+        "house/corner post",
+        "house/corner post.001",
+        "house/gable roof",
+        "house/chimney",
+        "house/door",
+        "house/handle",
+        "house/frame",
+        "house/window",
+        "house/mullion",
+        "house/sill",
+        "house/frame.001",
+        "house/window.001",
+        "house/mullion.001",
+        "house/sill.001",
+        "house/doorstep"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "hall",
+      "triangles": 2360,
+      "parts": [
+        "hall/plinth",
+        "hall/main walls",
+        "hall/gable roof",
+        "hall/window frame",
+        "hall/window",
+        "hall/crossbar",
+        "hall/window frame.001",
+        "hall/window.001",
+        "hall/crossbar.001",
+        "hall/window frame.002",
+        "hall/window.002",
+        "hall/crossbar.002",
+        "hall/window frame.003",
+        "hall/window.003",
+        "hall/crossbar.003",
+        "hall/double door",
+        "hall/porch beam",
+        "hall/porch post",
+        "hall/porch post.001"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "shop",
+      "triangles": 1484,
+      "parts": [
+        "shop/wall",
+        "shop/base",
+        "shop/gable roof",
+        "shop/shop window",
+        "shop/window ledge",
+        "shop/awning stripe",
+        "shop/awning stripe.001",
+        "shop/awning stripe.002",
+        "shop/shop window.001",
+        "shop/window ledge.001",
+        "shop/awning stripe.003",
+        "shop/awning stripe.004",
+        "shop/awning stripe.005",
+        "shop/door"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "bench",
+      "triangles": 972,
+      "parts": [
+        "bench/leg",
+        "bench/back support",
+        "bench/leg.001",
+        "bench/back support.001",
+        "bench/seat plank",
+        "bench/seat plank.001",
+        "bench/seat plank.002",
+        "bench/back plank",
+        "bench/back plank.001"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "lamp",
+      "triangles": 492,
+      "parts": [
+        "lamp/post",
+        "lamp/lantern",
+        "lamp/cap"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "crate",
+      "triangles": 324,
+      "parts": [
+        "crate/box",
+        "crate/strap",
+        "crate/strap.001"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "sign",
+      "triangles": 432,
+      "parts": [
+        "sign/post",
+        "sign/post.001",
+        "sign/noticeboard",
+        "sign/paper"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "marker",
+      "triangles": 404,
+      "parts": [
+        "marker/round waystone",
+        "marker/travel sign",
+        "marker/inset"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "soil",
+      "triangles": 216,
+      "parts": [
+        "soil/raised bed",
+        "soil/earth"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "soil_wet",
+      "triangles": 216,
+      "parts": [
+        "soil_wet/raised bed",
+        "soil_wet/earth"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "sprout",
+      "triangles": 560,
+      "parts": [
+        "sprout/broad leaf",
+        "sprout/broad leaf.001",
+        "sprout/broad leaf.002",
+        "sprout/broad leaf.003",
+        "sprout/broad leaf.004"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "radish",
+      "triangles": 728,
+      "parts": [
+        "radish/crop",
+        "radish/broad leaf",
+        "radish/broad leaf.001",
+        "radish/broad leaf.002",
+        "radish/broad leaf.003",
+        "radish/broad leaf.004"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "squash",
+      "triangles": 728,
+      "parts": [
+        "squash/crop",
+        "squash/broad leaf",
+        "squash/broad leaf.001",
+        "squash/broad leaf.002",
+        "squash/broad leaf.003",
+        "squash/broad leaf.004"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "grain",
+      "triangles": 2172,
+      "parts": [
+        "grain/stalk",
+        "grain/ear",
+        "grain/ear.001",
+        "grain/ear.002",
+        "grain/ear.003",
+        "grain/stalk.001",
+        "grain/ear.004",
+        "grain/ear.005",
+        "grain/ear.006",
+        "grain/ear.007",
+        "grain/stalk.002",
+        "grain/ear.008",
+        "grain/ear.009",
+        "grain/ear.010",
+        "grain/ear.011"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "water",
+      "triangles": 108,
+      "parts": [
+        "water/quiet water"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "clock",
+      "triangles": 708,
+      "parts": [
+        "clock/post",
+        "clock/clock housing",
+        "clock/dial",
+        "clock/hour hand",
+        "clock/minute hand"
+      ],
+      "rig_bones": 0
+    },
+    {
+      "name": "boundary_fence",
+      "triangles": 768,
+      "parts": [
+        "boundary_fence/fence post",
+        "boundary_fence/fence post.001",
+        "boundary_fence/fence rail",
+        "boundary_fence/fence rail.001"
+      ],
+      "rig_bones": 0
+    }
+  ]
+}

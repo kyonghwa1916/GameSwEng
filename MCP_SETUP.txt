@@ -1,0 +1,69 @@
+한 달의 이웃 · MCP 연결
+
+Codex → Node.js stdio MCP 서버 → 로컬 HTTP 서버 → 게임 스레드 명령 큐
+game_get_state의 npcs에는 집 주소·현관·현재 활동·목적지·이동·귀가 상태가 포함됩니다.
+relationships 뒤 choice_4로 집·생활 동선 일지를 엽니다. 일지에서는 주민과 시간이 멈춥니다.
+resident-playthrough.mjs는 도입부를 완료한 별도 QA 게임에서 전원 이동·귀가를 검증합니다.
+Unreal Engine으로 이식하지 않고 현재 GLFW/OpenGL 게임을 사용한다.
+Node.js 20 이상이면 npm 패키지 설치 없이 실행한다.
+
+시작
+1. 새 코드의 Release 실행 파일을 실행한다.
+2. 프로젝트 .codex/config.toml의 mcp_servers.simplegame 연결을 사용한다.
+   예제는 tools/game-mcp/codex.config.toml이다.
+   command는 node.exe의 경로, args는 server.mjs의 절대 경로다.
+   Codex 내장 Node를 지정한 경우 앱 업데이트 뒤 경로가 바뀌면 다시 지정해야 한다.
+3. Codex를 재시작하거나 MCP 연결을 다시 로드한다.
+4. 현재 관계, 생애 기록, 정착/귀환과 다음 인물을 조회·조작한다.
+
+조회
+game_get_state(section): all/player/ui/life/npcs/towns/monsters/events.
+life가 날짜·관계·변화 이유·이전 인물·노환·후임·선택 계승을 제공한다.
+ui.options는 지금 선택할 수 있는 화면의 항목이다.
+NPC 역할 ID와 개인 ID를 혼동하지 않는다. 사망 기록은 life.memorials에 있다.
+
+이동
+game_move(direction, duration_ms): up/down/left/right, 1~2000ms, 기본 300ms.
+현재 물리 충돌과 대화/일지 일시 정지를 따른다.
+
+행동
+game_action(action):
+interact / journal / relationships / farm / rest / call / next_character /
+faster_time / rain / postfx / choice_1~choice_7 / cancel
+NPC 교류 화면의 1·2·3은 안부·이야기·수확 나눔, 4는 작은 부탁이다.
+farm/rest는 마을마당 텃밭/벤치 곁에서만 적용된다.
+faster_time은 1·10·30배속을 바꾸며 대화·일지·확인 중의 시간은 진행시키지 않는다.
+next_character는 월말 결과 뒤 확인창을 연다. choice_1로 확정해야 10년을 진행한다.
+이전 인물과 관계·선택은 삭제하지 않는다. 노화·사망·계승은 실제로 저장된다.
+cancel은 일반 패널을 닫으며 필수 결과 통화는 임의로 없애지 않는다.
+초기화·저장 불러오기·게임 종료·임의 코드·수치 강제 변경은 도구로 제공하지 않는다.
+
+결과 확인
+game_command_status(id, session_id)로 명령 영수증을 확인한다.
+queued/running/completed/rejected/expired를 구분한다.
+completed는 입력 처리 완료다. 실제 게임 결과는 함께 반환된 state로 확인한다.
+모달 상태·거리·오늘 이미 수행한 교류 때문에 같은 입력이 결과를 바꾸지 않을 수 있다.
+통신 오류나 만료 후에는 영수증을 확인하고 동일 조작을 자동 재전송하지 않는다.
+입력은 최대 32개 대기, 영수증은 최근 160개, 접수 후 5초 만료다.
+sessionId가 바뀌면 다른 실행이므로 이전 영수증을 새 세션의 결과로 판단하지 않는다.
+
+포트
+기본 127.0.0.1:8765.
+다른 포트는 게임과 MCP 양쪽의 GAME_MONITOR_PORT를 일치시킨다.
+[mcp_servers.simplegame.env]
+GAME_MONITOR_PORT = "18765"
+
+검사
+node --test tools/game-mcp/server.test.mjs
+node tools/game-mcp/http-smoke.mjs
+node tools/game-mcp/playthrough.mjs
+node tools/game-mcp/life-playthrough.mjs
+
+뒤의 세 명령은 실행 중인 게임을 사용한다.
+playthrough는 별도 폴더의 새 게임에서 첫 인사를 완료한다.
+life-playthrough는 첫 인사 직후의 첫 인물만 허용하며 실제 세 달을 진행한다.
+개인 플레이 기록에서 실행하지 말고 격리된 QA 폴더와 포트를 사용한다.
+
+프로토콜
+https://modelcontextprotocol.io/specification/2025-06-18/basic/transports
+https://modelcontextprotocol.io/specification/2025-06-18/server/tools
