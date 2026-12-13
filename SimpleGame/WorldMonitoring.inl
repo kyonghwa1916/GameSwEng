@@ -39,6 +39,14 @@ void RefreshMonitoring(bool force)
     game::MonitorSnapshot snapshot;
     snapshot.currentTown = district;
     snapshot.lifeJson = g_Life.ToJson();
+    snapshot.mealCrop = homeEconomy.mealCrop;
+    snapshot.mealDay = homeEconomy.mealDay;
+    snapshot.mealsServed = homeEconomy.mealsServed;
+    snapshot.mealReady = homeEconomy.MealReady(g_Life.day);
+    snapshot.title = titleOpen;
+    snapshot.presentation = demoActive;
+    snapshot.interior = interiorMap;
+    snapshot.focus = FocusedInteraction().label;
     snapshot.socialMode = true;
     snapshot.timeScale = lifeTimeScale;
     snapshot.cameraZoom = g_StylizedRenderer.ZoomState().current;
@@ -71,7 +79,10 @@ void RefreshMonitoring(bool force)
         snapshot.navigationLabel = navigation.label;
     }
     snapshot.notice = notice;
-    if(shopOpen>=0) {
+    if(titleOpen) {
+        snapshot.objective="한 달의 이웃 · 시작 화면";
+        if (!titleConfirmNew && !titleSettings) snapshot.options={"start_supper_demo · 별도 공간에서 첫 수확 체험"};
+    } else if(shopOpen>=0) {
         snapshot.speaker=shopOpen==0?"마을상회":"종묘점";
         snapshot.objective="숫자 키로 구매 · ESC 닫기";
         snapshot.dialogue="보유 화폐 "+std::to_string(coins);
@@ -79,6 +90,14 @@ void RefreshMonitoring(bool force)
             const auto &item=shopOpen==0?homeProducts[i]:seedProducts[i];
             snapshot.options.push_back(std::string(item.name)+" · "+std::to_string(item.price)+" 화폐");
         }
+    }
+    else if (InvitationOffered())
+    {
+        const auto &s=homeEconomy.month;
+        snapshot.speaker=g_Life.ResidentName(s.host);
+        snapshot.objective=std::to_string(s.meetingDay)+"일차부터 · "+districtNames[residents[s.host].map];
+        snapshot.dialogue=visitScenes[s.host].letter;
+        snapshot.options={"좋아요, 만나러 갈게요","이번에는 쉬고 싶어요"};
     }
     else if (nextCharacterPrompt)
     {
@@ -90,10 +109,16 @@ void RefreshMonitoring(bool force)
     else if (g_Life.callPending)
     {
         snapshot.speaker = "예전 직장 동료의 전화";
-        snapshot.dialogue = std::string("이번 체류의 결과: ") + game::OutcomeName(g_Life.outcome);
+        snapshot.dialogue = std::string("이번 체류의 결과: ") + game::OutcomeName(g_Life.outcome)+"\n"+MonthCallMemory();
         snapshot.options = {g_Life.outcome == game::StayOutcome::Settled ? "현재 인물로 계속 생활"
                                                                          : "남긴 기록 돌아보기",
                             "다음 체류자 확인"};
+    }
+    else if (greetingResident >= 0)
+    {
+        snapshot.speaker=g_Life.ResidentName(greetingResident);
+        snapshot.dialogue=greetingLine;
+        snapshot.options={"인사를 마치고 걷기"};
     }
     else if (socialNpc >= 0)
     {

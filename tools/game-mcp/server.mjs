@@ -4,9 +4,9 @@ import readline from 'node:readline';
 import { pathToFileURL } from 'node:url';
 
 const directions = ['up', 'down', 'left', 'right'];
-const actions = ['interact', 'journal', 'relationships', 'farm', 'rest', 'call', 'next_character', 'faster_time', 'rain', 'postfx',
+const actions = ['start_supper_demo', 'share_harvest', 'demo_next_day', 'leave_demo', 'interact', 'journal', 'relationships', 'farm', 'rest', 'call', 'next_character', 'faster_time', 'rain', 'postfx',
   'choice_1', 'choice_2', 'choice_3', 'choice_4', 'choice_5', 'choice_6', 'choice_7', 'cancel'];
-const sections = ['all', 'player', 'ui', 'life', 'npcs', 'towns', 'monsters', 'events'];
+const sections = ['supper', 'all', 'player', 'ui', 'life', 'npcs', 'towns', 'monsters', 'events'];
 const schema = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 export const tools = [
   {
@@ -24,7 +24,7 @@ export const tools = [
   },
   {
     name: 'game_action',
-    description: 'Send a life-game input. interact talks/advances dialogue. NPC social menu choices 1/2/3 are greeting/listening/harvest sharing, and 4 opens small requests. relationships opens the biography journal; farm/rest require proximity to the town plot/bench. faster_time cycles 1/10/30x while actively playing; conversations pause time. next_character opens a confirmation after settlement/return, and choice_1 confirms a ten-year transition that ages residents and previous characters. call reopens the month result. cancel closes panels but cannot dismiss a required result call. Changes auto-save. No reset, arbitrary code, or direct stat editing. Never retry uncertain commands.',
+    description: 'From the title, start_supper_demo opens an isolated harvest preset. share_harvest donates the ripe crop. demo_next_day advances a presentation day. Follow ui.navigation to the kitchen and interact at the door and table. leave_demo returns to the title. Send a life-game input. interact talks/advances dialogue. NPC social menu choices 1/2/3 are greeting/listening/harvest sharing, and 4 opens small requests. relationships opens the biography journal; farm/rest require proximity to the town plot/bench. faster_time cycles 1/10/30x while actively playing; conversations pause time. next_character opens a confirmation after settlement/return, and choice_1 confirms a ten-year transition that ages residents and previous characters. call reopens the month result. cancel closes panels but cannot dismiss a required result call. Changes auto-save. No reset, arbitrary code, or direct stat editing. Never retry uncertain commands.',
     inputSchema: schema({ action: { type: 'string', enum: actions } }, ['action']),
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   },

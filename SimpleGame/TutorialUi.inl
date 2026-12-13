@@ -24,13 +24,6 @@ void DrawTutorial()
         {
             UiBox(894 + i * 45.f, 207, 35, 4, i <= tutorialStage ? gold : Color{.16f, .23f, .28f});
         }
-        const bool close = Near(TutorialX(), TutorialY(), tutorialStage == 4 ? 38.f : 65.f);
-        Panel(640, 526, 500, 44);
-        UiText(408,
-               533,
-               close ? "[스페이스] 이야기 이어가기" : "우측 목표와 상단 방향 안내를 확인하세요",
-               close ? gold : guideColor,
-               464);
         return;
     }
     const auto &scene = tutorialScenes[tutorialStage];
@@ -60,14 +53,14 @@ void DrawTutorial()
     char count[64];
     sprintf_s(count, "%02d / %02d", tutorialPage + 1, static_cast<int>(scene.size()));
     UiText(82, 581, count, muted);
-    UiText(884, 581, "스페이스  다음 이야기  →", guideColor, 300);
+    UiText(730, 581, "Space  다음 장면   ·   Enter  이 대화 마치기", guideColor, 460);
     for (int i = 0; i < static_cast<int>(scene.size()); ++i)
     {
         UiBox(246 + i * 25.f, 576, 16, 3, i <= tutorialPage ? gold : Color{.18f, .25f, .29f});
     }
     UiText(54,
            686,
-           "30일의 생활과 이웃의 관계를 기록합니다. 떠난 사람의 이야기도 마을에 남습니다.",
+           "마을에 첫인사를 마치면 내 밭에 무를 심어 보세요. 첫 수확으로 이웃과 밥상을 차릴 수 있습니다.",
            muted);
     UiText(1048, 686, "ESC  종료 메뉴", muted, 180);
 }

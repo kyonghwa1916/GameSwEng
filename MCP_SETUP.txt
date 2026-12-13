@@ -16,8 +16,14 @@ Node.js 20 이상이면 npm 패키지 설치 없이 실행한다.
 3. Codex를 재시작하거나 MCP 연결을 다시 로드한다.
 4. 현재 관계, 생애 기록, 정착/귀환과 다음 인물을 조회·조작한다.
 
+공동 식사 평가
+시작 화면에서 start_supper_demo로 별도 시연을 시작한다. 수확 가능한 밭 앞에서 share_harvest로 보내고 demo_next_day로 다음 날을 확인한다.
+ui.navigation 목적지를 따라 생활거리 공동부엌 문으로 걸어가 interact로 들어간다. 식탁 앞에서 interact를 누르면 식사와 관계 변화가 기록된다.
+supper에는 crop(none/radish/squash), day(약속일), ready, served(누적 횟수)가 있다. ui.focus는 근처 행동, ui.interior는 실내 번호(-1은 실외)다.
+leave_demo로 시작 화면에 복귀한다. 같은 경로의 실행 검사는 node tools/game-mcp/supper-playthrough.mjs 이다.
+
 조회
-game_get_state(section): all/player/ui/life/npcs/towns/monsters/events.
+game_get_state(section): all/player/ui/life/supper/npcs/towns/monsters/events.
 life가 날짜·관계·변화 이유·이전 인물·노환·후임·선택 계승을 제공한다.
 ui.options는 지금 선택할 수 있는 화면의 항목이다.
 NPC 역할 ID와 개인 ID를 혼동하지 않는다. 사망 기록은 life.memorials에 있다.

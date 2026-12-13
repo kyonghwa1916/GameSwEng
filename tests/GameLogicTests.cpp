@@ -100,7 +100,7 @@ void CloseResult(int choice)
     Check(false, "Quest modal cannot close");
 }
 
-void CompleteQuest(int q, int choice)
+void CompleteQuest(int q, int choice, bool saveReportFixture=false)
 {
     if (progress[q].stage == 0)
     {
@@ -124,6 +124,12 @@ void CompleteQuest(int q, int choice)
         CloseResult(choice);
     }
     Check(progress[q].stage == 2, "Quest did not reach reporting phase");
+    if(saveReportFixture) {
+        Visit(residents[q].map,residents[q].x,residents[q].y-38);
+        const auto name=L"report-"+std::to_wstring(q)+L"-"+std::to_wstring(choice)+L".txt";
+        Check(SaveWorld() && CopyFileW(SavePath().c_str(),SavePath(name.c_str()).c_str(),FALSE),
+              "Cannot create isolated report fixture");
+    }
     SelectQuestAtNpc(q, q);
     Check(progress[q].stage == 3, "Quest report did not complete");
     const int beforeCoins = coins;
@@ -132,7 +138,7 @@ void CompleteQuest(int q, int choice)
 }
 } // namespace
 
-int main()
+int main(int argc,char **argv)
 {
     SetConsoleOutputCP(CP_UTF8);
     try
@@ -163,6 +169,58 @@ int main()
                                {
                                });
         InitializeScene();
+        ResetWorld();tutorialStage=8;tutorialPage=-1;
+        g_Life.Advance(10*game::SecondsPerLifeDay);
+        SelectQuestAtNpc(0,0);CloseResult(1);
+        SelectQuestAtNpc(0,1);CloseResult(1);
+        Visit(0,290,100);Press(' ');CloseResult(1);
+        Visit(0,-160,42);
+        Check(progress[0].items==2 && !OfferMidmonthVisit(),"Month fixture or early invitation invalid");
+        if(argc==2 && std::string(argv[1])=="--month-fixture")
+            Check(SaveWorld() && CopyFileW(SavePath().c_str(),SavePath(L"midmonth-start.txt").c_str(),FALSE),
+                  "Cannot save isolated midmonth start");
+        g_Life.Advance(game::SecondsPerLifeDay);
+        g_Life.bonds={};
+        Check(!OfferMidmonthVisit(),"Stranger issued a personal invitation");
+        g_Life.bonds[4].trust=30;
+        Check(OfferMidmonthVisit() && homeEconomy.month.host==4 && !VisitAvailable(4),"Wrong invitation host or premature meeting");
+        Check(SaveWorld() && LoadWorld() && InvitationOffered(),"Invitation lost on reload");
+        Press('2');
+        Check(!OfferMidmonthVisit() && !VisitAvailable(4),"Declined invitation was offered again");
+        Check(RecallMonth().find(visitScenes[4].recollection)==std::string::npos,"Declined invitation appeared as attended in call");
+        homeEconomy.month={};
+        Check(OfferMidmonthVisit(),"Cannot prepare accepted invitation");
+        Press('1');g_Life.Advance(game::SecondsPerLifeDay);
+        Check(SaveWorld() && LoadWorld() && VisitAvailable(4),"Accepted appointment lost on reload");
+        Visit(residents[4].map,residents[4].x,residents[4].y-30);
+        Press('e');
+        Check(homeEconomy.month.invitation==game::Invitation::Attended && greetingResident==4,"Appointment did not play at host");
+        Press(' ');
+        g_Life.adaptation=75;
+        TickLife(18*game::SecondsPerLifeDay);
+        Check(g_Life.outcome==game::StayOutcome::Settled && g_Life.callPending,"Expected settlement call");
+        const auto frozenCall=MonthCallMemory();
+        Check(frozenCall.find(visitScenes[4].recollection)!=std::string::npos && SaveWorld() && LoadWorld(),
+              "Settlement call omitted actual visit");
+        homeEconomy.month.lastDish=1;
+        Check(MonthCallMemory()==frozenCall,"End-of-month account changed after settlement");
+        StartNextStay();
+        Check(homeEconomy.month.host<0 && homeEconomy.month.closing.empty() && homeEconomy.month.lastDish<0,
+              "New guest inherited personal invitation or ending");
+        for(int q=0;q<7;++q) for(int choice:{1,2}) {
+            ResetWorld();tutorialStage=8;tutorialPage=-1;
+            CompleteQuest(q,choice,argc==2 && std::string(argv[1])=="--request-fixtures");
+            TickWorld(.01f);
+            Check(greetingResident<0,"Request greeting interrupted the report");
+            Visit(residents[q].map,0,0);TickWorld(.01f);
+            Check(LoadWorld() && homeEconomy.requestMemories[q].departed,"Departure not retained on reload");
+            Visit(residents[q].map,residents[q].x,residents[q].y-35);
+            TickWorld(.01f);
+            Check(greetingResident==q && greetingLine==requestGreeting[q][choice-1],"Wrong resident or branch after reunion");
+            Press(' ');TickWorld(.01f);
+            Check(greetingResident<0 && LoadWorld() && homeEconomy.requestMemories[q].generation<0,
+                  "Reunion repeated after dismissal or reload");
+        }
         ResetWorld();
 
         // The first chapter is played with actual key handling, movement, collision and warps.
@@ -483,6 +541,16 @@ int main()
         TickWorld(.05f);
         keys['d'] = false;
         Check(g_PlayerX == game::WorldLimitX, "East world boundary failed");
+        Check(!playerWalking, "Blocked movement must not animate the legs");
+        const float priorPhase = playerWalkPhase;
+        keys['a'] = true;
+        TickWorld(.05f);
+        keys['a'] = false; // Remote input restores physical keys before rendering.
+        g_Scene.Update(0);
+        Check(playerWalking && playerWalkPhase != priorPhase && playerHeading < 0,
+              "Remote step lost its stride or direction before drawing");
+        TickWorld(.05f);
+        Check(!playerWalking, "Stationary player continued walking");
         Visit(0, -game::WorldLimitX, 0);
         keys['a'] = true;
         TickWorld(.05f);
@@ -794,6 +862,29 @@ int main()
         g_Life.Advance(120);Check(LifeFarmAction(),"Purchased crop cannot be watered");
         g_Life.Advance(240);const int cropBalance=coins;
         Check(LifeFarmAction() && coins==cropBalance+12 && homeEconomy.plantedCrop==-1,"Purchased squash did not yield its sale value");
+        Check(LifeFarmAction(),"Second crop planting failed");
+        g_Life.Advance(120);Check(LifeFarmAction(),"Second watering failed");
+        g_Life.Advance(240);
+        const int beforeDonation=coins;
+        Press('g');
+        Check(coins==beforeDonation && homeEconomy.mealCrop==1 && !homeEconomy.MealReady(g_Life.day),"Donation did not reserve tomorrow's supper");
+        Check(LoadWorld() && homeEconomy.mealCrop==1,"Meal invitation lost on reload");
+        Visit(1,-277.5f,125);Press('e');Visit(1,-295,218);Press('e');
+        Check(homeEconomy.mealsServed==0,"Meal served on donation day");
+        g_Life.Advance(120);Press('e');Press('e');
+        Check(homeEconomy.mealsServed==1 && homeEconomy.mealCrop==-1,"Meal was missed or served twice");
+        Check(LoadWorld() && homeEconomy.mealsServed==1,"Supper memory lost on reload");
+        Check(homeEconomy.rememberedDish==1,"Cook forgot the shared dish after reload");
+        const auto cookPosition=ActorPosition(residents[kitchenResident].name,{0,0});
+        district=1;g_PlayerX=cookPosition.x;g_PlayerY=cookPosition.y;
+        helpOpen=true;TickWorld(.01f);
+        Check(greetingResident<0,"Cook interrupted another screen");helpOpen=false;
+        TickWorld(.01f);
+        Check(greetingResident==kitchenResident && std::string(greetingLine)==SupperGreeting(1) && homeEconomy.rememberedDish<0,"Cook did not initiate the remembered supper greeting");
+        Press(' ');TickWorld(.01f);
+        Check(greetingResident<0 && LoadWorld() && homeEconomy.rememberedDish<0,"Greeting repeated or was rearmed by load");
+        Check(std::string(SupperGreeting(0)).find("뭇국")!=std::string::npos,"Radish meal greeting missing");
+        Visit(0,-95,-90);
         homeEconomy.radishSeeds=homeEconomy.squashSeeds=0;
         Check(!LifeFarmAction() && g_Life.plantedDay==-1,"Empty seed stock still planted for free");
         shopOpen=1;coins=50;homeEconomy.squashSeeds=99;
@@ -884,6 +975,16 @@ int main()
         g_SaveDirectory=normalDirectory;
         std::puts("PASS: F2 presets, interactive demo actions, next day, isolated autosaves and safe normal restoration");
         titleOpen=true;titleHasSave=true;titleSelection=0;
+        preferencesDirectory=g_SaveDirectory;
+        SpecialKeyInput(GLFW_KEY_F1,0,0);
+        Check(titleSettings,"Title settings did not open");
+        const bool oldEffects=postFx, oldPrompts=keepPrompts;
+        Press('p');Press('i');
+        postFx=oldEffects;keepPrompts=oldPrompts;
+        ReadPreferences();
+        Check(postFx!=oldEffects && keepPrompts!=oldPrompts,"Settings did not survive reload");
+        Press('p');Press('i');Press(27);
+        Check(!titleSettings && titleOpen,"Settings exit did not return to title");
         const auto titleClock=g_Life.daySeconds;TickWorld(.5f);
         Check(g_Life.daySeconds==titleClock && ClockPauseReason(),"Title screen does not pause gameplay");
         SpecialKeyInput(GLFW_KEY_F8,0,0);Check(!confirmReset,"Title input reached gameplay reset");

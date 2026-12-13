@@ -397,13 +397,48 @@ void Idle()
     RefreshMonitoring();
 }
 
+std::wstring preferencesDirectory;
+void ReadPreferences()
+{
+    std::ifstream input((preferencesDirectory + L"/one_month_options.txt").c_str());
+    std::string tag;
+    int mute, effects, prompts;
+    if (input >> tag >> mute >> effects >> prompts && tag == "OPTIONS1" &&
+        (mute==0 || mute==1) && (effects==0 || effects==1) && (prompts==0 || prompts==1)) {
+        if (g_Audio.IsMuted() != (mute!=0)) g_Audio.ToggleMute();
+        postFx = effects!=0;
+        keepPrompts = prompts!=0;
+    }
+}
+
+void SavePreferences()
+{
+    if (preferencesDirectory.empty()) return;
+    const auto file = preferencesDirectory + L"/one_month_options.txt";
+    const auto temp = file + L".tmp";
+    std::ofstream out(temp.c_str());
+    out << "OPTIONS1 " << g_Audio.IsMuted() << ' ' << postFx << ' ' << keepPrompts << '\n';
+    out.close();
+    if (!out || !MoveFileExW(temp.c_str(),file.c_str(),MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        sprintf_s(notice,"설정은 이번 실행에 적용했습니다. 설정 파일에 저장할 수 없습니다.");
+}
+
 void KeyInput(unsigned char key, int, int)
 {
     g_Scene.Update(0);
 
     if(key=='m' || key=='M') {
         ShowLifeMessage(g_Audio.ToggleMute()?"소리를 껐습니다. [M] 다시 켜기":"BGM과 효과음을 켰습니다. [M] 음소거",false);
+        SavePreferences();
         return;
+    }
+    if (titleSettings || helpOpen) {
+        if(key=='p' || key=='P') {postFx=!postFx;SavePreferences();return;}
+        if(key=='i' || key=='I') {keepPrompts=!keepPrompts;SavePreferences();return;}
+        if(titleSettings) {
+            if(key==27 || key==' ') titleSettings=false;
+            return;
+        }
     }
     if(titleOpen) {
         if(titleConfirmNew) {
@@ -412,6 +447,7 @@ void KeyInput(unsigned char key, int, int)
             return;
         }
         if(key=='\r' || key==' ') key=static_cast<unsigned char>('1'+titleSelection);
+        if(key=='1' && !titleHasSave) return;
         if(key>='1' && key<='4') titleSelection=key-'1';
         if(key=='1' && titleHasSave) titleOpen=false;
         else if(key=='2') {
@@ -472,6 +508,11 @@ void KeyInput(unsigned char key, int, int)
     if(journal && tutorialStage<8) return;
     if (tutorialStage < 8)
     {
+        if(tutorialPage>=0 && key=='\r') {
+            tutorialPage=TutorialPageCount(tutorialStage)-1;
+            TutorialInteract();
+            return;
+        }
         if(tutorialPage<0 && !journal && (key=='e' || key==' ')) {
             if(TryLifeInteract()) return;
         }
@@ -564,12 +605,15 @@ void KeyInput(unsigned char key, int, int)
     if (key == 'p')
     {
         postFx = !postFx;
+        SavePreferences();
     }
 }
 
 void SpecialKeyInput(int key, int, int)
 {
     if(titleOpen) {
+        if(key==GLFW_KEY_F1 && !titleConfirmNew) {titleSettings=!titleSettings;return;}
+        if(titleSettings) return;
         if(key==GLFW_KEY_F2 && !titleConfirmNew) KeyInput('3',0,0);
         else if(!titleConfirmNew && (key==GLFW_KEY_UP || key==GLFW_KEY_DOWN)) {
             titleSelection=(titleSelection+(key==GLFW_KEY_UP?3:1))%4;
@@ -673,6 +717,24 @@ void BeginRemoteInput()
         g_RemoteActive = true;
         g_RemoteEnd = Clock::now() + std::chrono::milliseconds(g_RemoteCommand.durationMs);
     }
+    const auto &action = g_RemoteCommand.name;
+    if (g_RemoteCommand.kind=="action" && (action=="start_supper_demo" || action=="leave_demo" || action=="demo_next_day")) {
+        bool ok=false;
+        if(action=="start_supper_demo" && titleOpen && !titleConfirmNew && !titleSettings) {
+            KeyInput('3',0,0);
+            ok=StartPresentation(3);
+        } else if(action=="leave_demo" && demoFromTitle && (demoActive || demoMenuOpen)) {
+            ok=RestoreNormalPlay();
+        } else if(action=="demo_next_day" && demoActive && !ClockPauseReason()) {
+            const int oldDay=g_Life.day;
+            PresentationNextDay();
+            ok=g_Life.day>oldDay || g_Life.callPending;
+        }
+        RefreshMonitoring(true);
+        g_WorldMonitor.FinishCommand(g_RemoteCommand.id,ok,ok?"Presentation updated":"Unavailable on this screen");
+        g_RemoteActive=false;
+        return;
+    }
     if (confirmReset || confirmExit || helpOpen || demoMenuOpen || titleOpen)
     {
         g_WorldMonitor.FinishCommand(
@@ -691,6 +753,13 @@ void BeginRemoteInput()
         keys['w'] = keys['s'] = keys['a'] = keys['d'] = false;
         keys[name == "up" ? 'w' : name == "down" ? 's' : name == "left" ? 'a' : 'd'] = true;
     }
+    else if (name == "share_harvest")
+    {
+        const bool changed=ShareFocusedHarvest();
+        RefreshMonitoring(true);
+        g_WorldMonitor.FinishCommand(g_RemoteCommand.id,changed,changed?"Harvest donated":"No available harvest at player");
+        g_RemoteActive=g_RemoteInputApplied=false;
+    }
     else if (name == "faster_time")
     {
         SpecialKeyInput(GLFW_KEY_F6, 0, 0);
@@ -702,6 +771,7 @@ void BeginRemoteInput()
         journal = lifeJournalOpen = nextCharacterPrompt = false;
         shopOpen=-1;
         socialNpc = -1;
+        greetingResident = -1;
         pendingChoice = -1;
     }
     else
@@ -805,6 +875,8 @@ int RunGame(int argc, char **argv)
     SetConsoleOutputCP(CP_UTF8);
     const std::wstring baseDirectory = game::ExecutableDirectory();
     g_SaveDirectory = baseDirectory;
+    preferencesDirectory = baseDirectory;
+    ReadPreferences();
     g_FrameProfiler.Initialize(baseDirectory);
     g_MeshCache.Initialize(baseDirectory + L"/mesh_cache",
                            [](const std::string &message)
@@ -891,7 +963,7 @@ int RunGame(int argc, char **argv)
     glfwSetWindowCloseCallback(g_Window,
                                [](GLFWwindow *window)
                                {
-                                   if (!titleOpen && !SaveWorld())
+                                   if (!titleOpen && !demoFromTitle && !SaveWorld())
                                    {
                                        glfwSetWindowShouldClose(window, GLFW_FALSE);
                                    }

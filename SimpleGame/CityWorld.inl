@@ -74,14 +74,41 @@ int district = 0, tracked = 0, level = 1, experience = 0, coins = 0, weapon = 0,
 int pendingChoice = -1;
 float health = 100, attackWait = 0, hurtWait = 0, skillWait = 0, clockTime = 8;
 bool keys[256] = {}, journal = false, rain = true, postFx = true;
+bool playerWalking = false;
+float playerHeading = 0, playerWalkPhase = 0;
 bool confirmReset = false;
 bool helpOpen = false, confirmExit = false;
 bool demoMenuOpen=false, demoActive=false;
 bool titleOpen=false,titleHasSave=false,titleConfirmNew=false,demoFromTitle=false;
 int titleSelection=0;
+bool keepPrompts=true, titleSettings=false;
 std::wstring demoOriginalDirectory;
 bool lifeJournalOpen = false, nextCharacterPrompt = false;
 int socialNpc = -1, lifeJournalTab = 0, lifeTimeScale = 1;
+constexpr int kitchenResident = 3;
+int greetingResident = -1;
+const char *greetingLine = "";
+const char *const requestGreeting[][2]={
+    {"그날 한 고랑만 맡겠다고 하셨지요. 저 끝 말뚝까지가 그 고랑입니다. 오늘도 거기까지만 합시다.",
+     "같이 맡기로 한 고랑, 오늘은 제가 물을 댔습니다. 다음번엔 물꼬 여는 법도 같이 보시지요."},
+    {"써 주신 재배 메모, 첫 줄만 읽고도 모종을 살피러 가시더라고요. 짧게 쓰자는 말씀이 맞았어요.",
+     "같이 그린 잎 그림 기억하세요? 오늘은 모종 옆에 대 보고, 어제보다 잎이 얼마나 폈는지 그려 봤어요."},
+    {"우리 그 빈 상자, 진열대에 두길 잘했어요. 여기 무 두 알도 놓을까요? 두 알이면 어때요, 딱 좋지.",
+     "그때 상자를 사이에 두고 직접 건네자고 했잖아요. 무 한 알 건네는 사이에 국 끓이는 법까지 배웠지 뭐예요."},
+    {"같이 켠 식탁 등불, 약속한 날엔 조금 일찍 켜 둬요. 먼저 온 사람이 혼자 기다리는 기분은 안 들게요.",
+     "편할 때 오시라고 비워 둔 그 의자요. 늦게 온 이웃이 거기 앉아서 국 한 그릇 비우고 갔어요."},
+    {"그때 점검 메모부터 읽으셨죠. 오늘도 손잡이를 먼저 흔들어 봤습니다. 나사 하나 조이니 딱 잡히더군요.",
+     "도구부터 돌려주자던 거, 잘하셨습니다. 정임 씨가 반납 날짜를 적어 둬서 다음 사람이 바로 찾아갔어요."},
+    {"그늘 지도에 이름을 남기기 전에 정임 씨께 여쭤봤지요. 그분이 들려주신 얘기까지만 나무 옆에 적었어요.",
+     "그늘 지도에는 돌본 방법부터 적기로 했지요. 물을 준 날 옆에, 잎이 다시 선 날도 작게 써 뒀어요."},
+    {"우리 고친 등, 마당에 두길 잘했지? 해 지고도 꽃빛이 보여. 바쁜 일 없으면 조금 앉았다 가.",
+     "우리 고친 등 빌려 가라 했잖아. 너도 골목 끝까지 갈 땐 들고 가. 다 쓴 다음에야 천천히 돌려주면 되지."}
+};
+const char *SupperGreeting(int dish)
+{
+    return dish == 1 ? "아, 여기 계셨네요. 같이 끓인 단호박죽, 설탕 한 숟갈 없이도 달았죠? 또 호박이 나면 저부터 불러 주세요."
+                     : "저기요, 같이 먹은 뭇국 말이에요. 무가 달큰해서 국물까지 다 마셨잖아요. 다음엔 제가 썰 테니 옆에서 간 좀 봐 주세요.";
+}
 bool npcWalking[7] = {};
 void ResetResidentRoutines();
 bool TryResidentHome();
@@ -105,9 +132,11 @@ const char *ResidentDisplayName(int index)
     return names.at(index).c_str();
 }
 
+#include "MonthStory.inl"
+
 bool LifeModal()
 {
-    return titleOpen || demoMenuOpen || shopOpen>=0 || socialNpc >= 0 || lifeJournalOpen || nextCharacterPrompt || g_Life.callPending;
+    return titleOpen || demoMenuOpen || InvitationOffered() || shopOpen>=0 || socialNpc >= 0 || greetingResident>=0 || lifeJournalOpen || nextCharacterPrompt || g_Life.callPending;
 }
 
 std::string CurrentStoryText(const char *text)
@@ -404,6 +433,14 @@ bool LoadWorld()
             sprintf_s(notice,"집·구매 저장 데이터가 올바르지 않습니다.");return false;
         }
     }
+    for(int i=0;i<7;++i) {
+        auto &memory=nextEconomy.requestMemories[i];
+        if(!nextEconomy.hasRequestHistory && next[i].stage==3 && nextLife.residents[i].generation==0)
+            memory={0,false};
+        if(memory.generation>=0 && next[i].stage!=3) {
+            sprintf_s(notice,"부탁과 주민의 기억이 서로 맞지 않습니다.");return false;
+        }
+    }
     if(nextLife.plantedDay>=0 && nextEconomy.plantedCrop<0) nextEconomy.plantedCrop=0;
     if(nextLife.plantedDay<0) nextEconomy.plantedCrop=-1;
     for (int i = 0; i < 7; ++i)
@@ -533,6 +570,19 @@ bool CurrentNavigation(NavigationGoal &goal)
         goal.position = TutorialPosition();
         goal.label = tutorialGoals[tutorialStage];
     }
+    else if (homeEconomy.month.host>=0 && VisitAvailable(homeEconomy.month.host))
+    {
+        const int host=homeEconomy.month.host;
+        goal.map=residents[host].map;
+        goal.position=ActorPosition(residents[host].name,{residents[host].x,residents[host].y});
+        goal.label=visitScenes[host].action;
+    }
+    else if (homeEconomy.MealReady(g_Life.day))
+    {
+        goal.map = 1;
+        goal.position = interiorMap == 1 ? RoomPoint(1, {-295, 256.5f}) : game::WorldPoint(1, {-277.5f, 125});
+        goal.label = interiorMap == 1 ? "식탁에서 이웃과 식사하기" : "생활거리 서쪽 공동부엌으로";
+    }
     else if (progress[tracked].stage == 0 &&
              ((g_Life.plantedDay < 0 && g_Life.harvests == 0) ||
               (g_Life.plantedDay >= 0 &&
@@ -567,6 +617,8 @@ const char *ClockPauseReason()
     if(demoMenuOpen) return "시연 메뉴";
     if(confirmReset || confirmExit) return "확인창";
     if(helpOpen) return "도움말";
+    if(InvitationOffered()) return "이웃의 초대";
+    if(greetingResident>=0) return "이웃의 인사";
     if(shopOpen>=0) return "구매 메뉴";
     if(journal || lifeJournalOpen) return "일지";
     if(g_Life.callPending) return "결과 전화";
@@ -577,9 +629,59 @@ const char *ClockPauseReason()
     return nullptr;
 }
 
+bool TryRememberedGreeting()
+{
+    if(tutorialStage<8) return false;
+    int nearest=-1;
+    float best=68;
+    bool changed=false;
+    for(int i=0;i<7;++i) {
+        auto &memory=homeEconomy.requestMemories[i];
+        const int generation=g_Life.residents[i].generation;
+        const bool supper=i==kitchenResident && homeEconomy.rememberedDish>=0 &&
+                          homeEconomy.cookGeneration==generation;
+        if(!supper && memory.generation!=generation) continue;
+        const auto pos=ActorPosition(residents[i].name,{residents[i].x,residents[i].y});
+        const bool outdoors=interiorMap<0 && residents[i].map==district;
+        const float distance=std::hypot(g_PlayerX-pos.x,g_PlayerY-pos.y);
+        if(memory.generation==generation && !memory.departed && (!outdoors || distance>110)) {
+            memory.departed=true;
+            changed=true;
+        }
+        if(outdoors && distance<best && (supper || memory.departed) &&
+           !residentRoutines[i].atHome && ActorCanInteract(residents[i].name)) {
+            nearest=i;
+            best=distance;
+        }
+    }
+    if(nearest<0) {
+        if(changed) SaveWorld();
+        return false;
+    }
+    greetingResident=nearest;
+    auto &memory=homeEconomy.requestMemories[nearest];
+    if(nearest==kitchenResident && homeEconomy.rememberedDish>=0 &&
+       homeEconomy.cookGeneration==g_Life.residents[nearest].generation) {
+        greetingLine=SupperGreeting(homeEconomy.rememberedDish);
+        homeEconomy.ForgetSupper();
+        memory.departed=false;
+    } else {
+        greetingLine=requestGreeting[nearest][progress[nearest].choice-1];
+        memory={};
+    }
+    std::fill(std::begin(keys),std::end(keys),false);
+    g_Audio.Play(game::SoundCue::Greeting);
+    g_WorldMonitor.Record(game::WorldEventType::Relationship,district,greetingLine,
+                          g_Life.PersonId(nearest),"character-"+std::to_string(g_Life.activeId));
+    SaveWorld();
+    RefreshMonitoring(true);
+    return true;
+}
+
 void TickWorld(float dt)
 {
     if(dt<=0) return; // Render/input synchronization must not consume active time twice.
+    playerWalking = false;
     TickEnvironment(dt);
     g_Audio.Update(dt,clockTime<6 || clockTime>=18,ClockPauseReason()!=nullptr);
     attackWait -= dt;
@@ -596,6 +698,12 @@ void TickWorld(float dt)
     if(ClockPauseReason()) return;
 
     if (seatedBench >= 0 || seatBlend > 0) return;
+    if(OfferMidmonthVisit()) {
+        std::fill(std::begin(keys),std::end(keys),false);
+        g_Audio.Play(game::SoundCue::Greeting);
+        SaveWorld();RefreshMonitoring(true);return;
+    }
+    if(TryRememberedGreeting()) return;
     float dx = (keys['d'] ? 1.f : 0) - (keys['a'] ? 1.f : 0),
           dy = (keys['w'] ? 1.f : 0) - (keys['s'] ? 1.f : 0);
     float len = std::hypot(dx, dy);
@@ -612,7 +720,14 @@ void TickWorld(float dt)
             if(!BodyBlocked({g_PlayerX,nextY})) g_PlayerY=nextY;
         }
         const int neighborhood = game::NeighborhoodAt({g_PlayerX, g_PlayerY});
-        if(std::hypot(g_PlayerX-beforeMove.x,g_PlayerY-beforeMove.y)>.01f) homeEconomy.guideSteps|=1;
+        const float movedX = g_PlayerX - beforeMove.x, movedY = g_PlayerY - beforeMove.y;
+        const float distance = std::hypot(movedX, movedY);
+        if (distance > 0) {
+            playerWalking = true;
+            playerHeading = std::atan2(movedX, -movedY);
+            playerWalkPhase = std::fmod(playerWalkPhase + distance / 21.f, 6.2831853f);
+        }
+        if(distance>.01f) homeEconomy.guideSteps|=1;
         if (neighborhood != district)
         {
             district = neighborhood;

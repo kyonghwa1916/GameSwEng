@@ -48,6 +48,7 @@ class StylizedRenderer
     {
         GLint first = 0;
         GLsizei count = 0;
+        std::vector<std::array<float,9>> roofTriangles;
     };
 
     std::map<std::string, Mesh> meshes_;

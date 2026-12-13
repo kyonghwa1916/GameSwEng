@@ -15,6 +15,11 @@ int ClampStat(int value)
     return (std::max)(0, (std::min)(100, value));
 }
 
+std::string TrustChange(int before, int after)
+{
+    return " · 신뢰 " + std::to_string(before) + " → " + std::to_string(after);
+}
+
 bool IsStat(int value)
 {
     return value >= 0 && value <= 100;
@@ -289,6 +294,29 @@ bool LifeSimulation::Socialize(int i, SocialAction action, std::string &message)
     return true;
 }
 
+std::string LifeSimulation::ShareSupper(bool squash)
+{
+    const int cook = 3;
+    const std::string message = ResidentName(cook) + (squash
+        ? " 님이 단호박죽을 한 국자 더 뜹니다. “내일 올 사람 몫도 남겨 둘까요?”"
+        : " 님이 뭇국에 밥을 맙니다. “다음에는 제가 무를 썰게요.”");
+    const int before = bonds[cook].trust;
+    ChangeBond(cook, 1, 2, 1);
+    adaptation = ClampStat(adaptation + 3);
+    EmitEvent("supper", cook, ResidentName(cook) + " 님이 함께 끓인 " +
+        (squash ? "단호박죽을" : "뭇국을") + " 기억합니다" + TrustChange(before, bonds[cook].trust));
+    return message;
+}
+
+void LifeSimulation::AttendVisit(int host, const std::string &moment)
+{
+    ++totalContacts;
+    const int before = bonds[host].trust;
+    ChangeBond(host,2,2,1);
+    adaptation=ClampStat(adaptation+2);
+    EmitEvent("relationship",host,ResidentName(host)+": "+moment+TrustChange(before,bonds[host].trust));
+}
+
 bool LifeSimulation::TendFarm(std::string &message)
 {
     if (outcome == StayOutcome::Returned || outcome == StayOutcome::Deceased)
@@ -353,6 +381,7 @@ bool LifeSimulation::CompleteStep(int quest, int step, int participant)
         return false;
     }
     contributions[quest] |= 1u << step;
+    const int before = bonds[quest].trust;
     ChangeBond(quest, 2, 4, 2);
     if (participant >= 0 && participant < ResidentCount && participant != quest)
     {
@@ -361,7 +390,7 @@ bool LifeSimulation::CompleteStep(int quest, int step, int participant)
     adaptation = ClampStat(adaptation + 1);
     EmitEvent("cooperation",
              quest,
-             ResidentName(quest) + " 님과 작은 약속을 하나 지켰습니다. 신뢰가 쌓였습니다.");
+             ResidentName(quest) + " 님과 작은 약속을 하나 지켰습니다." + TrustChange(before,bonds[quest].trust));
     return true;
 }
 
@@ -373,12 +402,13 @@ bool LifeSimulation::CompleteRequest(int quest)
     }
     contributions[quest] |= 1u << 16;
     communityProjects |= 1 << quest;
+    const int before = bonds[quest].trust;
     ChangeBond(quest, 8, 8, 4);
     adaptation = ClampStat(adaptation + 3);
     EmitEvent("community_project",
              quest,
              ResidentName(quest) +
-                 " 님과 마친 일이 마을에 남았습니다. 다음 체류자도 이 변화를 만납니다.");
+                 " 님과 마친 일이 마을에 남았습니다. 다음 체류자도 이 변화를 만납니다." + TrustChange(before,bonds[quest].trust));
     return true;
 }
 

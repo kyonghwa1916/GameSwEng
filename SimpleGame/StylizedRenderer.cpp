@@ -113,10 +113,12 @@ uniform float u_Walk,u_Phase,u_Sit;
 out vec3 v_Normal,v_Color,v_World;
 out float v_Ao;
 out vec4 v_Shadow;
+mat3 pitchRotation(float angle){
+    float c=cos(angle),s=sin(angle);
+    return mat3(1,0,0,0,c,s,0,-s,c);
+}
 void main(){
     vec3 p=a_Position,n=a_Normal;
-    // Read the original rigid body-part identity from the existing asset metadata.
-    // Geometry, weights and the Blender library remain unchanged; no skin/IK is applied.
     float bone=a_Bones.x;
     float part=bone<1.5?0.0:bone<2.5?5.0:bone<5.5?3.0:bone<8.5?4.0:bone<11.5?1.0:2.0;
     if(part>.5 && part<4.5){
@@ -124,7 +126,27 @@ void main(){
         float side=(part==1.0||part==3.0)?-1.0:1.0;
         float angle=sin(u_Phase)*u_Walk*side*(leg?.42:-.32);
         vec3 pivot=vec3(side*(leg?.082:.208),0,leg?.39:.64);
-        mat3 turn=mat3(1,0,0,0,cos(angle),sin(angle),0,-sin(angle),cos(angle));
+        if(leg && u_Walk>0){
+            // Local forward is -Y. Flex during recovery and extend before contact.
+            float swing=smoothstep(-.16,.94,-cos(u_Phase)*side)*u_Walk;
+            float knee=.84*swing;
+            angle-=.45*knee;
+            float toe=-.15*swing;
+            float ankle=toe-angle-knee;
+            vec3 ankleJoint=vec3(side*.082,.010,.094);
+            vec3 kneeJoint=vec3(side*.082,-.009,.234);
+            mat3 footTurn=pitchRotation(ankle), shinTurn=pitchRotation(knee);
+            vec3 shin=kneeJoint+shinTurn*(p-kneeJoint);
+            vec3 foot=kneeJoint+shinTurn*(ankleJoint+footTurn*(p-ankleJoint)-kneeJoint);
+            float base=side<0?9.:12.;
+            vec4 shinMask=vec4(lessThan(abs(a_Bones-vec4(base+1.)),vec4(.5)));
+            vec4 footMask=vec4(lessThan(abs(a_Bones-vec4(base+2.)),vec4(.5)));
+            float sw=dot(shinMask,a_Weights),fw=dot(footMask,a_Weights);
+            p=(1.-sw-fw)*p+sw*shin+fw*foot;
+            n=(1.-sw-fw)*n+sw*(shinTurn*n)+fw*(shinTurn*footTurn*n);
+            pivot=vec3(side*.082,.008,.405);
+        }
+        mat3 turn=pitchRotation(angle);
         p=pivot+turn*(p-pivot);n=turn*n;
     }
     // Blend the existing weighted legs into a seated pose, with bent knees.
@@ -151,6 +173,8 @@ const char *fragment = R"(#version 330
 in vec3 v_Normal,v_Color,v_World;in float v_Ao;in vec4 v_Shadow;
 uniform sampler2D u_Shadow;
 uniform vec3 u_Tint,u_Sun;
+uniform int u_FadeRoof,u_TransparentPass;
+uniform vec2 u_Player;
 uniform float u_Daylight,u_Rain,u_Glow,u_RoomLight;
 layout(location=0) out vec4 color;
 float shadow(){
@@ -175,7 +199,13 @@ void main(){
     float pigment=1+.013*sin(v_World.x*2.1+v_World.y*.9)*sin(v_World.y*3.2);
     vec3 c=v_Color*u_Tint*light*pigment;
     c=mix(c,c*vec3(.95,.99,1.02),u_Rain*.12);
-    color=vec4(mix(c,u_Tint,u_Glow),1);
+    vec2 ray=vec2(7,-10), delta=v_World.xy-u_Player;
+    float t=dot(delta,ray)/dot(ray,ray);
+    float h=v_World.z-13.65*t;
+    bool coversPlayer=t>0 && length(delta-t*ray)<.30 && h>-.08 && h<1.05;
+    bool faded=u_FadeRoof!=0 && (distance(v_Color,vec3(.55,.25,.14))<.01 || coversPlayer);
+    if(faded != (u_TransparentPass!=0)) discard;
+    color=vec4(mix(c,u_Tint,u_Glow),faded ? .22 : 1.0);
 })";
 
 GLuint Program(const char *vs, const char *fs, std::string &error)
@@ -282,10 +312,23 @@ bool StylizedRenderer::Initialize(std::string &error, std::function<void()> draw
         Mesh mesh;
         mesh.first = static_cast<GLint>(vertices.size() / 18);
         mesh.count = n;
-        meshes_[name] = mesh;
+
         const auto old = vertices.size();
         vertices.resize(old + n * 18);
         std::memcpy(vertices.data() + old, p, n * 72);
+        if(name=="house" || name=="hall" || name=="shop")
+        {
+            // In the authored village pack the terracotta material marks the tiled roof.
+            for(size_t v=old;v+54<=vertices.size();v+=54)
+            {
+                if(std::fabs(vertices[v+6]-.55f)+std::fabs(vertices[v+7]-.25f)+
+                   std::fabs(vertices[v+8]-.14f)>.01f) continue;
+                std::array<float,9> triangle{};
+                for(int k=0;k<3;++k) std::copy_n(vertices.data()+v+k*18,3,triangle.data()+k*3);
+                mesh.roofTriangles.push_back(triangle);
+            }
+        }
+        meshes_[name]=std::move(mesh);
         p += n * 72;
     }
     if (p != end)
@@ -325,6 +368,12 @@ bool StylizedRenderer::Initialize(std::string &error, std::function<void()> draw
         for(float x:{-.53f,.53f}) for(float y:{-.13f,.13f}) box(x,y,0,.07f,.07f,.48f,.43f,.29f,.18f);
         box(-.25f,0,.55f,.28f,.19f,.018f,.92f,.87f,.69f);
         box(.24f,0,.55f,.12f,.12f,.10f,.72f,.79f,.66f);
+    });
+    for (bool squash : {false,true}) roomMesh(squash ? "squash_soup" : "radish_soup",[&] {
+        box(0,0,0,.13f,.13f,.035f,.62f,.70f,.63f);
+        box(0,0,.035f,.17f,.17f,.045f,.93f,.90f,.76f);
+        box(0,0,.08f,.14f,.14f,.008f,.93f,squash?.57f:.82f,squash?.21f:.61f);
+        box(.022f,.013f,.088f,.032f,.027f,.008f,.32f,.53f,.25f);
     });
     roomMesh("room_shelf",[&] {
         box(0,.10f,0,.56f,.04f,.85f,.46f,.33f,.22f);
@@ -464,13 +513,54 @@ void StylizedRenderer::Render(const std::vector<ArtInstance> &instances,
     glDisable(GL_BLEND);
     glDisable(GL_CULL_FACE);
     glBindVertexArray(vao_);
-    auto draw = [&](GLuint program, const Matrix &view)
+    const auto player=std::find_if(instances.begin(),instances.end(),
+        [](const ArtInstance &i){return i.mesh=="player";});
+    std::vector<const ArtInstance*> occluders;
+    if(player!=instances.end())
+    {
+        for(const auto &i : instances)
+        {
+            if(std::hypot(i.x-player->x,i.y-player->y)>8 || i.sx<.01f) continue;
+            auto found=meshes_.find(i.mesh);
+            if(found==meshes_.end() || found->second.roofTriangles.empty()) continue;
+            const Matrix model=Model(i);
+            auto project=[&](const float* v)->V{
+                const float x=model[0]*v[0]+model[4]*v[1]+model[8]*v[2]+model[12];
+                const float y=model[1]*v[0]+model[5]*v[1]+model[9]*v[2]+model[13];
+                const float z=model[2]*v[0]+model[6]*v[1]+model[10]*v[2]+model[14];
+                // Project along the orthographic viewing ray onto the player's vertical plane.
+                const float dx=x-player->x, dy=y-player->y;
+                const float depth=(7*dx-10*dy)/149;
+                return {(10*dx+7*dy)/std::sqrt(149.f),z-player->z-13.65f*depth,depth};
+            };
+            bool hit=false;
+            for(const auto &tri:found->second.roofTriangles)
+            {
+                const V a=project(tri.data()), b=project(tri.data()+3), c=project(tri.data()+6);
+                const float det=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+                if(std::fabs(det)<.000001f) continue;
+                for(float x:{-.14f,0.f,.14f}) for(float y:{.10f,.50f,.90f})
+                {
+                    const float u=((x-a.x)*(c.y-a.y)-(y-a.y)*(c.x-a.x))/det;
+                    const float v=((b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x))/det;
+                    if(u>=0 && v>=0 && u+v<=1 && a.z+u*(b.z-a.z)+v*(c.z-a.z)>0) hit=true;
+                }
+                if(hit) break;
+            }
+            if(hit) occluders.push_back(&i);
+        }
+    }
+    auto draw = [&](GLuint program, const Matrix &view, bool transparent=false)
     {
         glUseProgram(program);
+        glUniform1i(glGetUniformLocation(program,"u_TransparentPass"),transparent);
+        if(player!=instances.end()) glUniform2f(glGetUniformLocation(program,"u_Player"),player->x,player->y);
         glUniformMatrix4fv(glGetUniformLocation(program, "u_Camera"), 1, GL_FALSE, view.data());
         glUniformMatrix4fv(glGetUniformLocation(program, "u_Light"), 1, GL_FALSE, light.data());
         for (const auto &i : instances)
         {
+            const bool fade=std::find(occluders.begin(),occluders.end(),&i)!=occluders.end();
+            if(transparent && !fade) continue;
             if(program==depthProgram_ && i.glow>0) continue;
             const float radius = program == depthProgram_ ? 19.f : 13.f / zoom_.current + 4.f;
             if (std::hypot(i.x - focus.x, i.y - focus.y) > radius)
@@ -482,6 +572,7 @@ void StylizedRenderer::Render(const std::vector<ArtInstance> &instances,
             {
                 continue;
             }
+            glUniform1i(glGetUniformLocation(program,"u_FadeRoof"),fade);
             const Matrix model = Model(i);
             glUniformMatrix4fv(glGetUniformLocation(program, "u_Model"), 1, GL_FALSE, model.data());
             glUniform1f(glGetUniformLocation(program, "u_Walk"), i.walk);
@@ -520,6 +611,19 @@ void StylizedRenderer::Render(const std::vector<ArtInstance> &instances,
     glUniform1f(glGetUniformLocation(program_, "u_Daylight"), daylight);
     glUniform1f(glGetUniformLocation(program_, "u_Rain"), rain ? 1.f : 0.f);
     draw(program_, camera_);
+    if(!occluders.empty())
+    {
+        // Composite the nearest tile over the character only once.
+        glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
+        draw(program_,camera_,true);
+        glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+        glDepthFunc(GL_EQUAL);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+        draw(program_,camera_,true);
+        glDisable(GL_BLEND);
+        glDepthFunc(GL_LEQUAL);
+    }
     glBindVertexArray(0);
     glUseProgram(0);
     glDisable(GL_DEPTH_TEST);

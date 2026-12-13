@@ -60,6 +60,7 @@
     <ClInclude Include="CharacterRig.h"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="StylizedRenderer.h"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="EnvironmentGameplay.inl" />
+    <ClInclude Include="MonthStory.inl" />
     <ClInclude Include="HomeEconomy.h" />
     <ClInclude Include="WorldLayout.h"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="StylizedVillage.inl"><Filter>헤더 파일</Filter></ClInclude>

@@ -410,7 +410,7 @@ struct WorldMonitor::Impl
             else if (command.kind == "action")
             {
                 const std::string allowed = " interact journal relationships farm rest call "
-                                            "next_character faster_time rain postfx "
+                                            "next_character faster_time rain postfx start_supper_demo share_harvest demo_next_day leave_demo "
                                             "choice_1 choice_2 choice_3 choice_4 choice_5 "
                                             "choice_6 choice_7 cancel ";
                 valid = valid && allowed.find(" " + command.name + " ") != std::string::npos;
@@ -861,6 +861,9 @@ void WorldMonitor::Publish(const MonitorSnapshot &snapshot)
         << ",\"epoch\":" << data.epoch << ",\"sequence\":" << ++data.sequence
         << ",\"timestamp\":" << Quote(Timestamp()) << ",\"elapsedSeconds\":" << elapsed
         << ",\"currentTownId\":" << snapshot.currentTown << ",\"life\":" << snapshot.lifeJson
+        << ",\"supper\":{\"crop\":" << Quote(snapshot.mealCrop==1?"squash":snapshot.mealCrop==0?"radish":"none")
+        << ",\"day\":" << snapshot.mealDay << ",\"ready\":" << snapshot.mealReady
+        << ",\"served\":" << snapshot.mealsServed << "}"
         << ",\"camera\":{\"zoom\":" << JsonNumber(snapshot.cameraZoom)
         << ",\"targetZoom\":" << JsonNumber(snapshot.cameraTargetZoom)
         << ",\"defaultZoom\":1.5,\"minimumZoom\":0.65,\"maximumZoom\":2.4,\"projection\":"
@@ -885,6 +888,8 @@ void WorldMonitor::Publish(const MonitorSnapshot &snapshot)
         << ",\"x\":" << JsonNumber(snapshot.playerX) << ",\"y\":" << JsonNumber(snapshot.playerY)
         << ",\"gameHour\":" << JsonNumber(snapshot.gameHour)
         << "},\"ui\":{\"tutorialStage\":" << snapshot.tutorialStage
+        << ",\"title\":" << snapshot.title << ",\"presentation\":" << snapshot.presentation
+        << ",\"interior\":" << snapshot.interior << ",\"focus\":" << Quote(snapshot.focus)
         << ",\"tutorialPage\":" << snapshot.tutorialPage
         << ",\"journalOpen\":" << snapshot.journalOpen << ",\"modalOpen\":" << snapshot.modalOpen
         << ",\"resetPending\":" << snapshot.resetPending << ",\"helpOpen\":" << snapshot.helpOpen

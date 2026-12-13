@@ -315,7 +315,14 @@ void DrawInventoryHud()
     UiText(70, 679, line, gold);
     sprintf_s(line, "수확 %d회", g_Life.harvests);
     UiText(214, 670, line);
-    sprintf_s(line,"씨앗 무 %d · 호박 %d",homeEconomy.radishSeeds,homeEconomy.squashSeeds);
+    const auto &appointment=homeEconomy.month;
+    if(appointment.invitation==game::Invitation::Accepted && g_Life.outcome==game::StayOutcome::Visiting &&
+       appointment.generation==g_Life.residents[appointment.host].generation) {
+        sprintf_s(line,"%s · %d일차부터 약속",g_Life.ResidentName(appointment.host).c_str(),appointment.meetingDay);
+    } else if (homeEconomy.mealCrop >= 0) {
+        if (homeEconomy.MealReady(g_Life.day)) sprintf_s(line,"공동부엌 · 식사가 준비됐어요");
+        else sprintf_s(line,"공동부엌 · %d일차 식사 약속",homeEconomy.mealDay);
+    } else sprintf_s(line,"씨앗 무 %d · 호박 %d",homeEconomy.radishSeeds,homeEconomy.squashSeeds);
     UiText(70,698,line,muted,280);
 
 }
@@ -399,40 +406,11 @@ void DrawNavigationHud()
     const char *vertical = dy < -28 ? "아래" : dy > 28 ? "위" : "";
     char line[128];
     sprintf_s(line,
-              isClose ? "목표 근처 · 스페이스로 상호작용" : "목표 방향  %s %s",
+              isClose ? "목표 근처" : "목표 방향  %s %s",
               horizontal,
               vertical);
     Panel(640, 91, 350, 38);
     UiText(480, 97, line, isClose ? gold : guideColor, 320);
-}
-
-void DrawFacilityLabels()
-{
-    if(QuestModal() || LifeModal() || journal || helpOpen || confirmReset || confirmExit ||
-       (tutorialStage<8 && tutorialPage>=0)) return;
-    auto label=[&](game::Vector2 p,const char *text,Color color) {
-        const auto screen=g_StylizedRenderer.Project(p.x/100,p.y/100,.6f);
-        if(screen[0]>-.85f && screen[0]<.85f && screen[1]>-.8f && screen[1]<.8f)
-            // Facility captions sit below the nearby resident's name instead of over it.
-            DrawText(screen[0]-.13f,screen[1]-27.f/360,text,color,300,1,26,true);
-    };
-    const auto focused=FocusedInteraction();
-    if(interiorMap>=0) {
-        for(int i=0;i<static_cast<int>(sizeof(roomFurniture)/sizeof(roomFurniture[0]));++i) {
-            const auto &f=roomFurniture[i];
-            if(f.room!=interiorMap || !RoomFurnitureVisible(f) || std::string(f.mesh)!="room_bed") continue;
-            if(focused.kind==InteractionKind::Furniture && focused.index==i) continue;
-            label(RoomPoint(interiorMap,{f.center.x,f.center.y-f.half.y}),"침대 · [Space] 휴식",worldBuilding);
-        }
-        return;
-    }
-    for(int map:{0,1}) {
-        const auto p=game::WorldPoint(map,{-277.5f,125});
-        if(Near(p.x,p.y,650) && !(focused.kind==InteractionKind::Door && focused.index==map)) label(p,map==0?"마을회관 · 출입 가능":"공동부엌 · 출입 가능",worldBuilding);
-    }
-    if(district==0) {label({277.5f,125},"내 집 · 출입 가능",worldBuilding);label({160,125},"종묘점 · 씨앗 구매",worldBuilding);}
-    if(district==1) label(game::WorldPoint(1,{-160,125}),"마을상회 · 가구 구매",worldBuilding);
-    // Facility names remain discoverable; only the selected target carries an action label.
 }
 
 void DrawInteractionHint()
@@ -444,7 +422,7 @@ void DrawInteractionHint()
         previousKind=target.kind;previousIndex=target.index;since=glfwGetTime();
     }
     if(target.kind==InteractionKind::None) return;
-    if(glfwGetTime()-since<3) {
+    if(keepPrompts || target.kind==InteractionKind::Farm || glfwGetTime()-since<3) {
         Panel(640,535,520,40);
         const std::string prompt="[E / Space] "+target.label;
         UiText(396,541,prompt.c_str(),gold,490);
@@ -481,17 +459,31 @@ void DrawModalHud()
         UiText(100,640,"이웃을 만나고, 내 공간을 채우고, 하루를 돌보세요.",{.96f,.96f,.86f},440);
         UiText(680,130,"한 달의 이웃  /  시작하기",gold,510);
         UiText(680,176,"작은 마을에서 이어지는 나의 생활",muted,510);
-        const char *options[]={"[1] 이어하기","[2] 새 게임","[3] 테스트 및 시연","[4] 종료"};
-        const char *descriptions[]={titleHasSave?"저장한 날과 장소에서 계속합니다.":"불러올 수 있는 저장 기록이 없습니다.",
+        char continueLabel[96];
+        sprintf_s(continueLabel,"[1] 저장된 %d일차 이어하기",g_Life.day);
+        const char *options[]={continueLabel,"[2] 새 게임","[3] 장면 체험","[4] 종료"};
+        char resume[192];
+        sprintf_s(resume,"%d일차 · %s · 적응도 %d · 화폐 %d",g_Life.day,districtNames[district],g_Life.adaptation,coins);
+        const char *descriptions[]={titleHasSave?resume:"불러올 수 있는 저장 기록이 없습니다.",
             "첫날부터 나의 한 달을 시작합니다.","구매 · 농사 · 집 · 밤 · 결과로 바로 이동", "게임을 종료합니다."};
         for(int i=0;i<4;++i) {
-            const float y=260+i*82.f;const bool selected=titleSelection==i;
+            if(i==0 && !titleHasSave) continue;
+            const int row=i-(titleHasSave?0:1);
+            const float y=260+row*82.f;const bool selected=titleSelection==i;
             UiBox(920,y,492,70,selected?Color{.20f,.34f,.29f}:Color{.96f,.96f,.89f});
             UiText(700,y-6,options[i],selected?Color{1.f,.90f,.61f}:i==0&&!titleHasSave?muted:paper,440);
             UiText(700,y+20,descriptions[i],selected?Color{.94f,.95f,.88f}:muted,440);
         }
         UiText(680,603,"↑ ↓ 선택 · Enter / Space 확인 · 숫자 키 바로 선택",muted,520);
-        UiText(680,640,g_Audio.IsMuted()?"[F2] 시연 메뉴 · [M] 소리 꺼짐 / 다시 켜기":"[F2] 시연 메뉴 · [M] 소리 켜짐 / 음소거",guideColor,520);
+        UiText(680,640,"[F1] 환경 설정 · [F2] 장면 체험",guideColor,520);
+        if(titleSettings) {
+            Panel(640,352,800,352);
+            UiText(280,232,"환경 설정",gold,700);
+            UiText(280,288,g_Audio.IsMuted()?"[M] 소리  꺼짐":"[M] 소리  켜짐",paper,700);
+            UiText(280,335,postFx?"[P] 화면 효과  켜짐":"[P] 화면 효과  꺼짐",paper,700);
+            UiText(280,382,keepPrompts?"[I] 행동 안내  가까이 있는 동안 표시":"[I] 행동 안내  3초 표시",paper,700);
+            UiText(280,465,"변경 즉시 저장 · [Esc / F1] 돌아가기",muted,700);
+        }
         if(titleConfirmNew) {
             Panel(640,355,870,290);
             UiText(245,278,"새로운 한 달을 시작할까요?",gold,790);
@@ -503,7 +495,7 @@ void DrawModalHud()
     }
     if(demoMenuOpen) {
         Panel(640,350,1060,600);
-        UiText(150,105,"교수님 시연  /  원하는 장면 바로 보기",gold,970);
+        UiText(150,105,"장면 체험  /  원하는 장면 바로 보기",gold,970);
         UiText(150,145,demoActive?"시연 중 · 저장은 presentation 폴더에 분리됩니다. [9] 일반 진행 복귀":
             "장면을 선택하면 현재 진행을 저장하고 별도의 시연 공간으로 이동합니다.",guideColor,970);
         const char *entries[]={"[1] 마을 탐색 · 도입부 생략 / 주민 이동·대화",
@@ -570,7 +562,7 @@ void DrawModalHud()
                               "선택한 대상 이용 / 근처 벤치에서 휴식",
                               "저장 / 저장 기록 불러오기",
                               "백업 후 마을 전체 초기화",
-                              "접속 중 생활 시간 1·10·30배속", "화면 확대 / 축소", "소리 켜기·끄기 / 교수님 시연 메뉴"};
+                              "접속 중 생활 시간 1·10·30배속", "화면 확대 / 축소", "소리 켜기·끄기 / 장면 체험 메뉴"};
         for (int i = 0; i < 11; ++i)
         {
             UiText(210, 200 + i * 33.f, shortcuts[i], gold, 180);
@@ -580,7 +572,7 @@ void DrawModalHud()
                568,
                "미니맵: 중앙 인물은 내 위치 · 주황 점은 현재 목표 · 집 모양은 내 집 · 먼 대상은 가장자리 표시",
                guideColor);
-        UiText(210, 604, "[F1] · [ESC] · [Space] 닫기   /   저장·불러오기와 조작 안내는 이 화면에서 확인", muted);
+        UiText(210, 604, "[M] 소리 · [P] 화면 효과 · [I] 행동 안내 시간 변경   /   [F1 · ESC · Space] 닫기", muted);
         return;
     }
     if (!confirmReset && DrawLifeModal())

@@ -54,7 +54,7 @@ void ShowLifeMessage(const std::string &message, bool changed)
     if (changed)
     {
         PublishLifeEvents();
-        SaveWorld();
+        if (!SaveWorld()) { RefreshMonitoring(true); return; }
     }
     std::size_t count = (std::min)(message.size(), sizeof(notice) - 1);
     while (count < message.size() && count > 0 &&
@@ -67,12 +67,21 @@ void ShowLifeMessage(const std::string &message, bool changed)
     RefreshMonitoring(true);
 }
 
-bool LifeFarmAction()
+bool HarvestReady()
+{
+    return g_Life.plantedDay >= 0 && g_Life.day - g_Life.plantedDay >= 3 && g_Life.waterings >= 2;
+}
+
+bool LifeFarmAction(bool share=false)
 {
     std::string message;
     if (district != 0 || !Near(kLifeFarm.x, kLifeFarm.y, 45))
     {
         sprintf_s(notice, "마을마당의 작은 텃밭 곁에서 [스페이스] 또는 [E]를 누르세요.");
+        return false;
+    }
+    if (share && (!HarvestReady() || homeEconomy.mealCrop >= 0)) {
+        ShowLifeMessage("수확할 작물이 익고 공동부엌의 이전 식사가 끝나면 보낼 수 있습니다.", false);
         return false;
     }
     const bool planting=g_Life.plantedDay<0;
@@ -93,9 +102,16 @@ bool LifeFarmAction()
     if (g_Life.harvests > before) {
         g_Audio.Play(game::SoundCue::Harvest);
         const int income=crop==1?12:5;
-        if(coins<=2147483647-income) coins+=income;
+        if (share) {
+            homeEconomy.mealCrop = crop;
+            homeEconomy.mealDay = g_Life.day + 1;
+            message = "공동부엌에 작물을 보냈습니다. 내일 생활거리 서쪽 공동부엌 식탁에서 만나요.";
+        } else {
+            if(coins<=2147483647-income) coins+=income;
+            message = "작물을 판매했습니다. 적응도 +6 · 판매 수입 +" + std::to_string(income) + " 화폐.";
+        }
         homeEconomy.plantedCrop=-1;
-        message += " 판매 수입 +"+std::to_string(income)+" 화폐.";
+
     }
     else if(changed) g_Audio.Play(game::SoundCue::Greeting);
     ShowLifeMessage(message, changed);
@@ -120,6 +136,7 @@ bool LifeRestAction()
     return changed;
 }
 
+bool ShareFocusedHarvest();
 bool ExecuteFocusedInteraction();
 bool TryLifeInteract() { return ExecuteFocusedInteraction(); }
 
@@ -134,6 +151,10 @@ void StartNextStay()
     ClearQuestModal();
     ResetEnvironment();
     homeEconomy.plantedCrop=-1;
+    homeEconomy.ForgetSupper();
+    homeEconomy.requestMemories={};
+    homeEconomy.month={};
+    if (homeEconomy.mealCrop >= 0) homeEconomy.mealDay = 1;
     homeEconomy.guideSteps=homeEconomy.furniture?8:0;
     for (auto &entry : progress)
     {
@@ -162,6 +183,18 @@ void StartNextStay()
 
 bool HandleLifeInput(unsigned char key)
 {
+    if(InvitationOffered()) {
+        if(key=='1' || key=='2') {
+            auto &s=homeEconomy.month;
+            s.invitation=key=='1'?game::Invitation::Accepted:game::Invitation::Declined;
+            ShowLifeMessage(key=='1'?std::to_string(s.meetingDay)+"일차부터 "+districtNames[residents[s.host].map]+"에서 "+g_Life.ResidentName(s.host)+" 님을 만나세요.":"이번에는 쉬겠다고 답장을 보냈습니다.",true);
+        }
+        return true;
+    }
+    if(greetingResident>=0) {
+        if(key==' ' || key=='e' || key==27) greetingResident=-1;
+        return true;
+    }
     if(shopOpen>=0) {
         if(key==27 || key==' ') shopOpen=-1;
         else if(key=='\t') {
@@ -286,6 +319,7 @@ bool HandleLifeInput(unsigned char key)
                 return true;
             }
         }
+        if (key == 'g') return ShareFocusedHarvest();
         if (key == 'e')
         {
             if(!TryLifeInteract()) QuestInteract();
@@ -302,10 +336,12 @@ bool HandleLifeInput(unsigned char key)
 
 void TickLife(double dt)
 {
+    const bool visiting=g_Life.outcome==game::StayOutcome::Visiting;
     const bool changed = g_Life.Advance(dt * lifeTimeScale);
     clockTime = std::fmod(8 + static_cast<float>(g_Life.daySeconds / game::SecondsPerLifeDay) * 24, 24.f);
     if (changed)
     {
+        if(visiting && g_Life.outcome!=game::StayOutcome::Visiting) homeEconomy.month.closing=RecallMonth();
         PublishLifeEvents();
         SaveWorld();
         if (g_Life.callPending)

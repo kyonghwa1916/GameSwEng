@@ -324,6 +324,7 @@ void FinishRequest(int q)
     }
     g_Life.CompleteRequest(q);
     progress[q].stage = 3;
+    homeEconomy.requestMemories[q]={g_Life.residents[q].generation,false};
     g_WorldMonitor.Record(game::WorldEventType::QuestCompleted,
                           residents[q].map,
                           questTitles[q],
@@ -572,6 +573,7 @@ void QuestChoice(int value)
         pendingChoice = -1;
         progress[q].choice = value;
         g_Life.RecordChoice(q, value);
+        homeEconomy.month.lastChoice=q;
         g_WorldMonitor.Record(game::WorldEventType::Choice,
                               district,
                               value == 1 ? residents[q].a : residents[q].b,

@@ -28,7 +28,7 @@ game::Vector2 RoomPoint(int room,game::Vector2 p) {const auto o=RoomOrigin(room)
 struct RoomFurniture { int room; const char *mesh; game::Vector2 center,half; const char *text; };
 const RoomFurniture roomFurniture[]={
  {0,"room_table",{-295,256.5f},{65,21.5f},"마을 안내 테이블입니다. [B] 일지에서 주민의 생활 동선을 확인하세요."},
- {1,"room_table",{-295,256.5f},{65,21.5f},"식기를 정돈했습니다. 다음 이웃이 편하게 식사할 수 있습니다."},
+ {1,"room_table",{-295,256.5f},{65,21.5f},"식단 장부가 비어 있습니다. 내 밭에서 다 자란 작물 곁에 서서 [G]로 식재료를 보내세요."},
  {0,"room_shelf",{-420,278},{28,13},"밭 돌봄과 마을 생활 안내서를 모은 기록 선반입니다."},
  {1,"room_shelf",{-420,278},{28,13},"이웃들이 나눈 식재료를 보관하는 선반입니다."},
  {0,"room_cabinet",{-150,278},{36,13},"마을 공용 물품을 보관하는 안내 수납장입니다."},
@@ -90,6 +90,24 @@ bool TryEnvironmentInteract(bool preferFacilities)
             if(target && interiorMap==2 && std::string(target->mesh)=="room_bed") {
                 std::string message;const bool rested=g_Life.Rest(message);
                 if(rested) {health=100;g_Audio.Play(game::SoundCue::Rest);}ShowLifeMessage(message,rested);
+            } else if (target && interiorMap == 1 && std::string(target->mesh) == "room_table") {
+                if (homeEconomy.MealReady(g_Life.day)) {
+                    const bool squash = homeEconomy.mealCrop == 1;
+                    homeEconomy.month.lastDish=homeEconomy.mealCrop;
+                    homeEconomy.rememberedDish = homeEconomy.mealCrop;
+                    homeEconomy.cookGeneration = g_Life.residents[kitchenResident].generation;
+                    homeEconomy.mealCrop = -1;
+                    homeEconomy.mealDay = 0;
+                    ++homeEconomy.mealsServed;
+                    const auto memory = g_Life.ShareSupper(squash);
+                    g_Audio.Play(game::SoundCue::Rest);
+                    ShowLifeMessage(memory + " · 적응도 +3", true);
+                } else if (homeEconomy.mealCrop >= 0) {
+                    ShowLifeMessage("내일 식사에 쓸 채소를 씻어 두었습니다. 다음 날 다시 들러주세요.", false);
+                } else {
+                    ShowLifeMessage(homeEconomy.mealsServed ? "함께 차린 밥상이 식단 장부에 남아 있습니다. 다음 수확도 기다릴게요." :
+                                     target->text, false);
+                }
             } else ShowLifeMessage(target?target->text:"가구 가까이에서 [E] 조사 · 남쪽 문으로 나가기",false);
         }
         return true;
@@ -166,7 +184,7 @@ void TickEnvironment(float dt)
     }
 }
 
-void ResetEnvironment() { seatedBench=-1; interiorMap=-1; seatBlend=0; doorFade=0; shopOpen=-1; lastNotice.clear(); noticeAge=0; }
+void ResetEnvironment() { greetingResident=-1; seatedBench=-1; interiorMap=-1; seatBlend=0; doorFade=0; shopOpen=-1; lastNotice.clear(); noticeAge=0; }
 
 game::Vector2 PersistentPlayerPosition()
 {
@@ -215,8 +233,9 @@ InteractionTarget FocusedInteraction()
     if(tutorialStage>=8) {
         for(int i=0;i<7;++i) if(residents[i].map==district && ActorCanInteract(residents[i].name))
             offer(InteractionKind::Npc,i,ActorPosition(residents[i].name,{residents[i].x,residents[i].y}),48,
-                  g_Life.ResidentName(i)+" · 대화하기");
-        if(district==0) offer(InteractionKind::Farm,0,kLifeFarm,45,"텃밭 돌보기");
+                  g_Life.ResidentName(i)+" · "+(VisitAvailable(i)?visitScenes[i].action:"대화하기"));
+        if(district==0) offer(InteractionKind::Farm,0,kLifeFarm,45,HarvestReady() ? (homeEconomy.mealCrop < 0 ? "수확 판매 · [G] 공동부엌에 보내기" : "수확 판매") :
+                g_Life.plantedDay < 0 ? "씨앗 심기" : g_Life.wateredDay == g_Life.day ? "오늘 물 주기 완료" : "작물에 물 주기");
         for(int q=0;q<7;++q) {
             const auto *step=CurrentStep(q);
             if(step && step->npc<0 && step->map==district && ActorCanInteract("quest-object-"+std::to_string(q)))
@@ -230,6 +249,11 @@ InteractionTarget FocusedInteraction()
     if(StandingWarp()>=0) {const int w=StandingWarp();offer(InteractionKind::Warp,w,ActorPosition("warp-"+std::to_string(w),{warpX[w],warpY[w]}),40,"연결된 길 방향 확인");}
     return result;
 }
+bool ShareFocusedHarvest()
+{
+    return FocusedInteraction().kind == InteractionKind::Farm && LifeFarmAction(true);
+}
+
 bool ExecuteFocusedInteraction()
 {
     const auto target=FocusedInteraction();
@@ -237,7 +261,16 @@ bool ExecuteFocusedInteraction()
     case InteractionKind::None: return false;
     case InteractionKind::Story: TutorialInteract();return true;
     case InteractionKind::Shop: shopOpen=target.index;std::fill(std::begin(keys),std::end(keys),false);return true;
-    case InteractionKind::Npc: socialNpc=target.index;std::fill(std::begin(keys),std::end(keys),false);return true;
+    case InteractionKind::Npc:
+        if(VisitAvailable(target.index)) {
+            homeEconomy.month.invitation=game::Invitation::Attended;
+            greetingResident=target.index;
+            greetingLine=visitScenes[target.index].reply;
+            g_Life.AttendVisit(target.index,greetingLine);
+            g_Audio.Play(game::SoundCue::Greeting);
+            SaveWorld();RefreshMonitoring(true);
+        } else socialNpc=target.index;
+        std::fill(std::begin(keys),std::end(keys),false);return true;
     case InteractionKind::Farm: LifeFarmAction();return true;
     case InteractionKind::Quest: tracked=target.index;StartStep(target.index);return true;
     case InteractionKind::Home: return TryResidentHome();

@@ -54,6 +54,13 @@ function svgNode(tag, attributes, text = "") {
 
 function renderLife(snapshot) {
     const life = snapshot.life;
+    const supper = snapshot.supper;
+    if (supper) {
+        const dish = supper.crop === "squash" ? "단호박죽" : "뭇국";
+        const invitation = supper.crop === "none" ? "다음 수확을 기다리는 중" :
+            supper.ready ? dish + " · 식탁에 준비됨" : supper.day + "일차 " + dish + " 약속";
+        byId("supper-status").textContent = invitation + " · 함께한 식사 " + supper.served + "회";
+    }
     if (!life?.relationships) return;
     byId("life-person").textContent = String(life.activeCharacterId);
     byId("life-year").textContent = life.year + "년 · " + life.age + "세";

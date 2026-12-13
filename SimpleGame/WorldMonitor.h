@@ -71,6 +71,9 @@ struct MonitorSnapshot
     bool helpOpen = false, exitPending = false, hasNavigation = false;
     int timeScale = 1;
     float cameraZoom = 1.5f, cameraTargetZoom = 1.5f;
+    int mealCrop=-1, mealDay=0, mealsServed=0, interior=-1;
+    bool mealReady=false, title=false, presentation=false;
+    std::string focus;
     std::string lifeJson = "{}";
     bool socialMode = false;
     int destinationTown = 0;

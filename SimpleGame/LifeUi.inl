@@ -40,6 +40,24 @@ void DrawLifeHome()
 bool DrawLifeModal()
 {
     char line[1024];
+    if(InvitationOffered()) {
+        const auto &s=homeEconomy.month;
+        Panel(640,400,980,360);
+        const auto title=g_Life.ResidentName(s.host)+" 님이 보낸 초대";
+        UiText(195,268,title.c_str(),gold,880);
+        UiParagraph(195,325,880,visitScenes[s.host].letter,dialogueColor,3);
+        sprintf_s(line,"%d일차부터 · %s · 이달이 가기 전에",s.meetingDay,districtNames[residents[s.host].map]);
+        UiText(195,435,line,guideColor,880);
+        UiText(195,524,"[1] 좋아요, 만나러 갈게요       [2] 이번에는 쉬고 싶어요",paper,880);
+        return true;
+    }
+    if(greetingResident>=0) {
+        Panel(640,574,1056,174);
+        UiText(144,523,g_Life.ResidentName(greetingResident).c_str(),gold,880);
+        UiParagraph(144,563,976,greetingLine,dialogueColor,2);
+        UiText(144,635,"[E / Space] 인사를 마치고 걷기",muted,900);
+        return true;
+    }
     if (nextCharacterPrompt)
     {
         Panel(640, 350, 940, 400);
@@ -91,10 +109,11 @@ bool DrawLifeModal()
             UiText(x+16,313,line,gold,258);
         }
         int requests=0;for(const auto &entry:progress) if(entry.stage==3) ++requests;
-        sprintf_s(line,"마을 관계 %d · 완료한 부탁 %d / 7 · 남은 화폐 %d",g_Life.CommunityScore(),requests,coins);
-        UiText(180,368,line,guideColor,920);
+        sprintf_s(line,"마을 관계 %d · 부탁 %d / 7 · 화폐 %d · 마을에서 함께한 식사 %d회",g_Life.CommunityScore(),requests,coins,homeEconomy.mealsServed);
+        UiText(180,357,line,guideColor,920);
+        UiParagraph(180,389,920,MonthCallMemory().c_str(),dialogueColor,3,22);
         UiParagraph(180,
-                    410,
+                    459,
                     920,
                     g_Life.outcome == game::StayOutcome::Settled
                         ? "나는 여기서 조금 더 살아 보려고 해. 내 속도를 알아 가고, 이름을 부를 "
@@ -109,7 +128,7 @@ bool DrawLifeModal()
         sprintf_s(line,
                   "결과  %s   ·   정착 기준: 적응도 60 이상, 연속 7일 유지",
                   game::OutcomeName(g_Life.outcome));
-        UiText(180, 490, line, gold, 920);
+        UiText(180, 516, line, gold, 920);
         UiText(180,
                542,
                g_Life.outcome == game::StayOutcome::Settled ? "[1] 현재 인물로 계속 생활"

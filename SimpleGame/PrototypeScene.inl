@@ -33,32 +33,6 @@ Actor &AddPixelActor(Actor &parent,
     return parent.AddChild(std::move(actor));
 }
 
-void AddWorldText(Actor &parent,
-                  const std::string &name,
-                  Vector2 offset,
-                  std::function<const char *()> text,
-                  std::function<Color()> color)
-{
-    std::unique_ptr<Actor> actor(new FunctionalActor(
-        name,
-        [text, color](const Actor &self)
-        {
-            const auto p = self.Parent()->WorldPosition();
-            const auto offset = self.Position();
-            const float height = self.Parent()->Name().find("resident-home-") == 0 ? 1.98f
-                                 : self.Parent()->Name().find("building-") == 0
-                                     ? 2.7f
-                                     : offset.y / 100 + .63f;
-            const auto screen = g_StylizedRenderer.Project(p.x / 100, p.y / 100, height);
-            DrawText(screen[0] + offset.x / 640, screen[1], text(), color(),300,1,26,true);
-        }));
-
-    actor->Position() = offset;
-    actor->pass = RenderPass::Overlay;
-    actor->layer = 0;
-    parent.AddChild(std::move(actor));
-}
-
 void DrawPlayerActor(const Actor &actor)
 {
     const auto p = actor.WorldPosition();
@@ -326,20 +300,6 @@ void CreateResidentHome(Actor &region, int i)
         {
             self.visible = residentRoutines[i].atHome;
         });
-    AddWorldText(
-        house,
-        "address",
-        {-72, 132},
-        [i]() -> const char *
-        {
-            static std::array<std::string, 7> labels;
-            labels[i] = g_Life.ResidentName(i) + "의 집";
-            return labels[i].c_str();
-        },
-        []()
-        {
-            return worldBuilding;
-        });
 }
 
 void InitializeScene()
@@ -376,7 +336,7 @@ void InitializeScene()
 
             const Color coat = coats[i];
             CreateResidentHome(region, i);
-            Actor &npc = AddPixelActor(
+            AddPixelActor(
                 region,
                 residents[i].name,
                 {residents[i].x, residents[i].y},
@@ -396,36 +356,12 @@ void InitializeScene()
                 },
                 RenderPass::World,
                 true);
-            AddWorldText(
-                npc,
-                "name",
-                {-65, 48},
-                [i]()
-                {
-                    return ResidentDisplayName(i);
-                },
-                []()
-                {
-                    return worldName;
-                });
-            AddWorldText(
-                npc,
-                "quest-status",
-                {-6, 75},
-                [i]()
-                {
-                    return progress[i].stage == 3 ? "완" : progress[i].stage == 2 ? "?" : "!";
-                },
-                [i]()
-                {
-                    return progress[i].stage == 3 ? worldBuilding : worldObjective;
-                });
         }
     }
 
     for (int i = 0; i < 4; ++i)
     {
-        Actor &warp = AddCachedPixelActor(world,
+        AddCachedPixelActor(world,
                                           "warp-" + std::to_string(i),
                                           {warpX[i], warpY[i]},
                                           -50,
@@ -436,19 +372,6 @@ void InitializeScene()
                                               DrawBox(0, 0, 7, 3, paper);
                                               DrawBox(6, 4, 3, 3, paper);
                                           });
-        AddWorldText(
-            warp,
-            "destination",
-            {-30, 28},
-            [i]()
-            {
-                const int destinations[] = {1, 4, 3, 2};
-                return districtNames[district == 0 ? destinations[i] : 0];
-            },
-            []()
-            {
-                return worldBuilding;
-            });
     }
 
     for (int i = 0; i < 3; ++i)
@@ -475,7 +398,7 @@ void InitializeScene()
 
     for (int q = 0; q < 7; ++q)
     {
-        Actor &object = AddPixelActor(
+        AddPixelActor(
             world,
             "quest-object-" + std::to_string(q),
             {},
@@ -494,19 +417,6 @@ void InitializeScene()
                     self.SetWorldPosition(game::WorldPoint(step->map, {step->x, step->y}));
                 }
                 lastStep = step;
-            });
-        AddWorldText(
-            object,
-            "objective",
-            {-65, 40},
-            [q]()
-            {
-                const auto *step = CurrentStep(q);
-                return step ? step->goal : "";
-            },
-            []()
-            {
-                return worldObjective;
             });
     }
 
@@ -565,18 +475,6 @@ void InitializeScene()
                   {
                       self.visible = district == 0 && tutorialStage >= 8;
                   });
-    AddWorldText(
-        *world.Find("life-farm"),
-        "farm-label",
-        {-44, 40},
-        []()
-        {
-            return "내 밭 · 씨앗을 심고 수확하기";
-        },
-        []()
-        {
-            return worldObjective;
-        });
     AddPixelActor(world,
                   "life-home",
                   kLifeHome,
@@ -586,18 +484,6 @@ void InitializeScene()
                   {
                       self.visible = district == 0 && tutorialStage >= 8;
                   });
-    AddWorldText(
-        *world.Find("life-home"),
-        "home-label",
-        {-44, 40},
-        []()
-        {
-            return "체험집 벤치";
-        },
-        []()
-        {
-            return worldBuilding;
-        });
 
     Actor &effects = g_Scene.Add(std::unique_ptr<Actor>(new Actor("effects")));
     AddPixelActor(effects,
@@ -634,7 +520,6 @@ void InitializeScene()
     AddPixelActor(ui, "minimap", {}, 12, DrawMinimap, {}, RenderPass::Overlay);
     AddPixelActor(ui, "controls", {}, 10, DrawControlsHud, {}, RenderPass::Overlay);
     AddPixelActor(ui, "navigation", {}, 10, DrawNavigationHud, {}, RenderPass::Overlay);
-    AddPixelActor(ui, "facility-labels", {}, 5, DrawFacilityLabels, {}, RenderPass::Overlay);
     AddPixelActor(ui, "interaction-hint", {}, 10, DrawInteractionHint, {}, RenderPass::Overlay);
     AddPixelActor(ui, "dialogue-and-journal", {}, 40, DrawModalHud, {}, RenderPass::Overlay);
     AddPixelActor(

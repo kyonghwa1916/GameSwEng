@@ -59,6 +59,11 @@ void DrawStylizedVillage()
             walls.r=room!=1?.86f:1.06f;walls.g=room!=1?1.04f:1.f;walls.b=room!=1?.91f:.86f;
             if(room!=2 || homeEconomy.Owns(4)) add("room_rug",-2.775f,1.94f);
             for(const auto &f:roomFurniture) if(f.room==room && RoomFurnitureVisible(f)) add(f.mesh,f.center.x/100,f.center.y/100);
+            if(room==1 && homeEconomy.mealCrop>=0) {
+                if(homeEconomy.MealReady(g_Life.day)) {
+                    for(float x:{-3.18f,-2.91f}) add(homeEconomy.mealCrop ? "squash_soup" : "radish_soup",x,2.56f,.575f);
+                } else add(homeEconomy.mealCrop ? "squash" : "radish",-2.96f,2.56f,.56f,.38f,.38f,.38f);
+            }
             add("room_window",-2.8f,3.02f,.68f);
             if(room!=2) add("flowers",-4.2f,2.78f,.85f,.35f,.35f,.35f);
             if(room!=2 || homeEconomy.Owns(8)) add("lamp",-1.02f,2.5f,0,.5f,.5f,.65f);
@@ -104,6 +109,10 @@ void DrawStylizedVillage()
             previous[i] = p;
             person.yaw = headings[i];
             person.walk = npcWalking[i] ? 1.f : 0.f;
+            if(i==greetingResident) {
+                person.yaw=std::atan2(g_PlayerX-p.x,p.y-g_PlayerY);
+                person.walk=0;
+            }
             person.phase = static_cast<float>(glfwGetTime()) * 9 * residentMovement[i].speed / 42.f + i;
             if (g_Life.residents[i].generation > 0)
             {
@@ -249,18 +258,15 @@ void DrawStylizedVillage()
         }
     }
     auto &player = add("player", g_PlayerX / 100, g_PlayerY / 100);
-    static float playerHeading = 0;
-    const float dx = (keys['d'] ? 1.f : 0) - (keys['a'] ? 1.f : 0),
-                dy = (keys['w'] ? 1.f : 0) - (keys['s'] ? 1.f : 0);
-    if ((dx || dy) && seatedBench<0 && seatBlend==0)
-    {
-        playerHeading = std::atan2(dx, -dy);
-    }
     player.yaw = seatBlend>0 ? 0 : playerHeading;
+    if(greetingResident>=0) {
+        const auto cook=ActorPosition(residents[greetingResident].name,{residents[greetingResident].x,residents[greetingResident].y});
+        player.yaw=std::atan2(cook.x-g_PlayerX,g_PlayerY-cook.y);
+    }
     player.sit = seatBlend;
-    player.walk = (dx || dy) && seatBlend==0 ? 1.f : 0.f;
-    player.phase = static_cast<float>(glfwGetTime()) * 10;
-    if(interiorMap<0) {
+    player.walk = playerWalking && seatBlend==0 ? 1.f : 0.f;
+    player.phase = playerWalkPhase;
+    if(interiorMap<0 && greetingResident<0) {
     // A distant, camera-relative sky body uses the same continuous clock as shadows.
     const float skyAngle=(clockTime-6)*3.14159265f/12;
     const bool night=std::sin(skyAngle)<0;

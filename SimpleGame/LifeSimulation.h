@@ -90,6 +90,8 @@ class LifeSimulation
 
     bool Advance(double activeSeconds);
     bool Socialize(int resident, SocialAction action, std::string &message);
+    std::string ShareSupper(bool squash);
+    void AttendVisit(int host, const std::string &moment);
     bool TendFarm(std::string &message);
     bool Rest(std::string &message);
     bool CompleteStep(int quest, int step, int participant);
